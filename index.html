@@ -1,0 +1,1822 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>股票小鎮</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+ --ink:#17352b;--panel:#fffdf6;--panel2:#eef6ee;--line:#d7e4d5;--muted:#5d7268;
+ --green:#1d9e75;--green-d:#0f6e52;--red:#e0524d;--gold:#e9a13b;--teal:#123f35;
+ --shadow:0 10px 30px rgba(10,40,30,.28);
+}
+@media (prefers-color-scheme:dark){
+ :root{--ink:#e8f3ec;--panel:#173129;--panel2:#1e3d33;--line:#2e5044;--muted:#a7beb2;--teal:#0d2a23}
+}
+html,body{margin:0;height:100%;overflow:hidden;font-family:"PingFang TC","PingFang HK","Microsoft JhengHei",system-ui,sans-serif;color:var(--ink);background:#79b96a}
+button{font:inherit;cursor:pointer;border:0;min-height:40px}
+#app{position:fixed;inset:0}
+#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* HUD */
+#hud{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);left:8px;right:8px;display:flex;gap:8px;align-items:stretch;pointer-events:none;z-index:5}
+.hud-card{background:rgba(18,63,53,.92);color:#fff;border-radius:14px;padding:7px 12px;box-shadow:var(--shadow);backdrop-filter:blur(4px)}
+#hudMain{flex:1;min-width:0}
+#hudMain .row{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+#netWorth{font-size:19px;font-weight:800;letter-spacing:.02em}
+.hud-sub{font-size:12px;opacity:.88;white-space:nowrap}
+#goalWrap{height:7px;background:rgba(255,255,255,.25);border-radius:99px;margin-top:5px;overflow:hidden}
+#goalBar{height:100%;width:50%;background:linear-gradient(90deg,#ffd166,#ff9f43);border-radius:99px;transition:width .5s}
+#hudBtns{display:flex;gap:8px;pointer-events:auto;align-items:flex-start}
+.hud-btn{background:rgba(18,63,53,.92);color:#fff;border-radius:14px;padding:12px 14px;font-weight:700;font-size:14px;box-shadow:var(--shadow)}
+.hud-btn:active{transform:scale(.96)}
+#toast{position:absolute;top:calc(env(safe-area-inset-top,0px) + 84px);left:50%;transform:translate(-50%,-8px);background:rgba(20,45,38,.94);color:#fff;padding:9px 16px;border-radius:99px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:.3s;z-index:9;max-width:92vw;text-align:center;box-shadow:var(--shadow)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+/* joystick + interact */
+#joy{position:absolute;left:18px;bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 20px);width:118px;height:118px;border-radius:50%;background:rgba(18,63,53,.35);border:2px solid rgba(255,255,255,.55);z-index:6;touch-action:none}
+#joyKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 4px 14px rgba(0,0,0,.3);transform:translate(-50%,-50%);display:grid;place-items:center;font-size:20px;color:#0f6e52;pointer-events:none}
+#interact{position:absolute;right:16px;bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 34px);z-index:6;background:var(--gold);color:#3a2403;font-weight:800;font-size:16px;padding:14px 20px;border-radius:99px;box-shadow:0 0 0 3px rgba(255,209,102,.55),var(--shadow);display:none}
+/* panel sheet */
+#overlay{position:absolute;inset:0;background:rgba(8,30,24,.45);z-index:10;display:none}
+#overlay.show{display:block}
+#sheet{position:absolute;left:0;right:0;bottom:0;max-height:88dvh;background:var(--panel);border-radius:22px 22px 0 0;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+@media(min-width:760px){#sheet{left:50%;right:auto;transform:translateX(-50%);width:680px;bottom:18px;border-radius:22px;max-height:90dvh}}
+#sheetHead{display:flex;align-items:center;gap:10px;padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+#sheetHead h2{margin:0;font-size:20px;flex:1}
+#sheetHead .tag{font-size:12px;color:var(--muted)}
+#closeBtn{width:40px;height:40px;border-radius:50%;background:var(--panel2);color:var(--ink);font-size:17px;font-weight:700}
+#sheetBody{overflow-y:auto;padding:14px 16px calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 18px);-webkit-overflow-scrolling:touch}
+.lead{margin:0 0 12px;color:var(--muted);font-size:14px;line-height:1.55}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:13px 14px;margin-bottom:10px}
+.card h3{margin:0 0 6px;font-size:16px}
+.card p{margin:4px 0;font-size:14px;line-height:1.55;color:var(--muted)}
+.stat-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.stat{flex:1;min-width:96px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:9px 11px}
+.stat b{display:block;font-size:14px;margin-top:2px;white-space:nowrap}
+.stat span{font-size:12px;color:var(--muted)}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn{flex:1;min-width:76px;padding:11px 10px;border-radius:12px;background:var(--green);color:#fff;font-weight:700;font-size:15px}
+.btn:active{transform:scale(.97)}
+.btn.sell{background:var(--red)}
+.btn.ghost{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+.btn.gold{background:var(--gold);color:#3a2403}
+.btn:disabled{opacity:.45}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{padding:9px 13px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:14px}
+.chip.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.stock-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:11px 13px;margin-bottom:8px;color:var(--ink)}
+.stock-row.on{border-color:var(--green);box-shadow:0 0 0 2px rgba(29,158,117,.35)}
+.stock-row .nm{flex:1;min-width:0}
+.stock-row .nm b{display:block;font-size:15px}
+.stock-row .nm span{font-size:12px;color:var(--muted)}
+.price{font-weight:800;font-size:16px;text-align:right}
+.price small{display:block;font-size:12px;font-weight:700}
+.up{color:#0f9d6c}.down{color:#e0524d}
+#chart{width:100%;height:190px;display:block;background:#10261f;border-radius:14px;margin-bottom:12px}
+.list-row{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line);font-size:15px}
+.list-row:last-child{border-bottom:0}
+.list-row .grow{flex:1;min-width:0}
+.list-row small{display:block;color:var(--muted);font-size:12px;margin-top:2px;line-height:1.45}
+.badge{font-size:12px;font-weight:800;padding:4px 9px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);white-space:nowrap}
+.badge.done{background:#d9f2e4;color:#0f6e52;border-color:#a9dfc4}
+.badge.lock{opacity:.55}
+.rank-num{width:32px;height:32px;border-radius:50%;background:var(--panel2);display:grid;place-items:center;font-weight:800;flex:none}
+.rank-num.me{background:var(--gold);color:#3a2403}
+.quiz-opt{display:block;width:100%;text-align:left;padding:13px 14px;border-radius:13px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);font-size:15px;margin-bottom:8px;font-weight:600}
+.quiz-opt.right{background:#d9f2e4;border-color:#0f9d6c;color:#0b4d38}
+.quiz-opt.wrong{background:#fde3e1;border-color:#e0524d;color:#7a1f1c}
+.news-item{padding:11px 2px;border-bottom:1px solid var(--line)}
+.news-item b{font-size:15px}
+.news-item p{margin:3px 0 0;font-size:13px;color:var(--muted);line-height:1.5}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tab{flex:1;padding:11px;border-radius:12px;background:var(--panel2);color:var(--ink);font-weight:800;border:1px solid var(--line)}
+.tab.on{background:var(--teal);color:#fff}
+/* dialogue */
+#dialogue{position:absolute;left:12px;right:12px;bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 16px);z-index:8;background:var(--panel);border-radius:18px;box-shadow:var(--shadow);padding:14px 16px;display:none}
+@media(min-width:760px){#dialogue{left:50%;right:auto;transform:translateX(-50%);width:620px}}
+#dialogue.show{display:block}
+#dlgName{font-weight:800;font-size:15px;color:var(--green-d)}
+#dlgText{margin:5px 0 10px;font-size:16px;line-height:1.6}
+#dlgBtns{display:flex;gap:8px;justify-content:flex-end}
+#dlgBtns button{padding:10px 18px;border-radius:99px;background:var(--teal);color:#fff;font-weight:700}
+#dlgBtns .ghostb{background:var(--panel2);color:var(--ink)}
+/* intro */
+#intro{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:rgba(10,40,32,.45);padding:18px}
+#introCard{background:var(--panel);border-radius:24px;box-shadow:var(--shadow);max-width:440px;width:100%;padding:24px 22px;text-align:center}
+#introCard h1{margin:0 0 6px;font-size:30px}
+#introCard p{margin:6px 0;color:var(--muted);font-size:15px;line-height:1.65}
+#introCard .how{display:flex;gap:8px;margin:16px 0;text-align:left}
+#introCard .how div{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px;font-size:13px;line-height:1.5}
+#introCard .how b{display:block;font-size:14px;margin-bottom:3px}
+#startBtn{width:100%;padding:15px;border-radius:14px;background:var(--green);color:#fff;font-size:17px;font-weight:800}
+.fine{font-size:12px!important}
+input[type=text]{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:16px;margin-bottom:10px}
+.swatch{width:44px;height:44px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.25);flex:none}
+.mem-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:12px 0}
+.mem-card{aspect-ratio:1;border-radius:14px;background:var(--teal);color:#fff;font-size:26px;font-weight:800;border:2px solid var(--line)}
+.mem-card.open{background:var(--panel2);color:var(--ink)}
+.mem-card.done{background:#d9f2e4;color:#0f6e52}
+.timing{position:relative;height:34px;background:linear-gradient(90deg,#e0524d 0 38%,#ffd166 38% 45%,#1d9e75 45% 55%,#ffd166 55% 62%,#e0524d 62%);border-radius:99px;margin:16px 0;overflow:hidden}
+.timing i{position:absolute;top:0;bottom:0;width:6px;background:#123f35;border-radius:99px;left:0}
+.tabs{flex-wrap:wrap}.tab{min-width:76px}
+.milestone{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.share-img{width:100%;border-radius:16px;border:1px solid var(--line);margin-top:10px}
+@media(max-width:560px){.hud-btn{padding:11px 10px;font-size:13px}#netWorth{font-size:16px}.hud-sub{font-size:11px}}
+</style>
+</head>
+<body>
+<div id="app">
+ <canvas id="game"></canvas>
+ <div id="hud">
+  <div class="hud-card" id="hudMain">
+   <div class="row">
+    <span id="netWorth">HK$100,000</span>
+    <span class="hud-sub" id="cashHud">現金 $100,000</span>
+    <span class="hud-sub" id="goalHud">目標 $200,000</span>
+    <span class="hud-sub" id="monthHud">第1月</span>
+   </div>
+   <div id="goalWrap"><div id="goalBar"></div></div>
+  </div>
+  <div id="hudBtns">
+   <button class="hud-btn" id="musicBtn" type="button" aria-label="音樂">♪</button><button class="hud-btn" id="teleportBtn" type="button">傳送</button>
+   <button class="hud-btn" id="helpBtn" type="button" aria-label="玩法">?</button>
+  </div>
+ </div>
+ <div id="toast"></div>
+ <div id="joy" aria-label="虛擬搖桿"><div id="joyKnob">✥</div></div>
+ <button id="interact" type="button">進入</button>
+
+ <div id="dialogue">
+  <div id="dlgName"></div>
+  <p id="dlgText"></p>
+  <div id="dlgBtns">
+   <button class="ghostb" id="dlgClose" type="button">走先</button>
+   <button id="dlgNext" type="button">下一句</button>
+  </div>
+ </div>
+
+ <div id="overlay">
+  <div id="sheet">
+   <div id="sheetHead"><h2 id="sheetTitle"></h2><span class="tag" id="sheetTag"></span><button id="closeBtn" type="button" aria-label="關閉">✕</button></div>
+   <div id="sheetBody"></div>
+  </div>
+ </div>
+
+ <div id="intro">
+  <div id="introCard">
+   <h1>股票小鎮</h1>
+   <p>你帶住 <b>HK$100,000</b> 嚟到小鎮。<br>第一目標：翻倍到 HK$200,000，之後再翻倍。</p>
+   <div class="how">
+    <div><b>行</b>搖桿／撳地下／WASD 自由走動</div>
+    <div><b>入</b>行到建築門口，撳掣入去</div>
+    <div><b>傾</b>行近居民，撳掣傾偈攞貼士</div>
+   </div>
+   <button id="startBtn" type="button">開始探索</button>
+   <p class="fine">全部模擬數據，唔係投資建議。新區有換裝、地產、創業、遊戲中心同咖啡店。唔識先去任務公會上章節。</p>
+  </div>
+ </div>
+</div>
+<script>
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var fmt=function(n){return "HK$"+Math.round(n).toLocaleString("en-HK")};
+var fmtS=function(n){return "$"+Math.round(n).toLocaleString("en-HK")};
+var pct=function(n){return (n>=0?"+":"")+(n*100).toFixed(1)+"%"};
+var clamp=function(v,a,b){return Math.max(a,Math.min(b,v))};
+var rand=function(a,b){return a+Math.random()*(b-a)};
+var pick=function(arr){return arr[Math.floor(Math.random()*arr.length)]};
+var esc=function(x){return String(x==null?"":x).replace(/[&<>"']/g,function(c){
+ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
+
+/* ---------- world ---------- */
+var WORLD={w:2620,h:1900};
+var buildings=[
+ {id:"broker", name:"證券行", sign:"股", x:250,y:170,w:250,h:180, roof:"#0f6e52", wall:"#fdf6e3", tag:"K線 · 買賣 · 倉位"},
+ {id:"bank",   name:"銀行",   sign:"銀", x:660,y:140,w:240,h:180, roof:"#2b6cb0", wall:"#eef4fb", tag:"債券 · 月供"},
+ {id:"fund",   name:"基金公司",sign:"基", x:1060,y:170,w:250,h:180, roof:"#805ad5", wall:"#f4effc", tag:"基金 · 低收費"},
+ {id:"options",name:"期權塔", sign:"權", x:1450,y:110,w:190,h:260, roof:"#b7791f", wall:"#fdf3dd", tag:"期權 · 高風險", tower:true},
+ {id:"news",   name:"新聞社", sign:"新", x:1430,y:560,w:240,h:180, roof:"#c53030", wall:"#fdf0ee", tag:"消息 · 影響股價"},
+ {id:"guild",  name:"任務公會",sign:"任", x:1060,y:940,w:260,h:190, roof:"#975a16", wall:"#fbf3e2", tag:"任務 · 18章節"},
+ {id:"acheng", name:"阿澄屋企",sign:"澄", x:250,y:940,w:240,h:180, roof:"#d65f8e", wall:"#fdeef4", tag:"阿澄 · 休息"},
+ {id:"plaza",  name:"龍虎榜廣場",sign:"榜", x:720,y:520,w:360,h:280, roof:"#0f6e52", wall:"#fff", tag:"排名 · 朋友房 · 分享圖", plaza:true},
+ {id:"mall",   name:"換裝店", sign:"衣", x:1840,y:150,w:250,h:190, roof:"#d65f8e", wall:"#fff0f6", tag:"換裝 · 阿澄衫"},
+ {id:"estate", name:"地產代理",sign:"樓", x:2220,y:150,w:260,h:190, roof:"#2f855a", wall:"#eefaf2", tag:"買樓 · 收租"},
+ {id:"company",name:"創業中心",sign:"企", x:1840,y:560,w:250,h:190, roof:"#2b6cb0", wall:"#eef4fb", tag:"開公司 · 升級"},
+ {id:"arcade", name:"遊戲中心",sign:"玩", x:2220,y:560,w:260,h:190, roof:"#e0524d", wall:"#fff4e5", tag:"問答 · 記憶 · 射門"},
+ {id:"cafe",   name:"朋友咖啡店",sign:"啡", x:1840,y:960,w:250,h:190, roof:"#975a16", wall:"#fff8ec", tag:"朋友 · 事件"},
+ {id:"park",   name:"朋友公園",sign:"友", x:2200,y:940,w:320,h:250, roof:"#1d9e75", wall:"#fff", tag:"朋友互動", plaza:true, park:true},
+ {id:"school", name:"投資學校",sign:"學", x:250,y:1420,w:270,h:200, roof:"#4c51bf", wall:"#eef0ff", tag:"教學 · 測驗"},
+ {id:"market", name:"小鎮市集",sign:"市", x:700,y:1420,w:300,h:200, roof:"#dd8a2e", wall:"#fff6e8", tag:"事件 · 朋友"},
+ {id:"beach",  name:"海邊小屋",sign:"海", x:1180,y:1420,w:270,h:200, roof:"#2e8fb8", wall:"#eaf7fd", tag:"休息 · 阿澄"},
+ {id:"lab",    name:"數據研究所",sign:"研", x:1620,y:1420,w:290,h:200, roof:"#553c9a", wall:"#f3efff", tag:"分析 · 止賺止蝕"}
+];
+buildings.forEach(function(b){b.doorX=b.x+b.w/2;b.doorY=b.y+b.h+16});
+var paths=[
+ {x:90,y:600,w:2440,h:94},{x:855,y:100,w:94,h:1640},
+ {x:340,y:350,w:90,h:340},{x:730,y:320,w:90,h:370},
+ {x:1130,y:350,w:90,h:340},{x:1500,y:370,w:90,h:320},
+ {x:340,y:690,w:90,h:250},{x:1170,y:690,w:90,h:250},
+ {x:1935,y:340,w:90,h:820},{x:2310,y:340,w:90,h:820},
+ {x:90,y:1220,w:2440,h:90},{x:350,y:1150,w:90,h:390},
+ {x:800,y:1150,w:90,h:390},{x:1270,y:1150,w:90,h:390},
+ {x:1720,y:1150,w:90,h:390},{x:90,y:1660,w:2440,h:80}
+];
+var lamps=[],benches=[];
+for(var li=0;li<26;li++){lamps.push({x:170+li*96,y:li%2?716:582});lamps.push({x:170+li*96,y:li%2?1332:1202})}
+for(var bi=0;bi<18;bi++)benches.push({x:220+bi*132,y:bi%2?730:560});
+var pond={x:120,y:430,w:170,h:130};
+/* deterministic trees/flowers */
+var seed=42; function srand(){seed=(seed*1103515245+12345)%2147483648;return seed/2147483648}
+function onPath(x,y){return paths.some(function(p){return x>p.x-24&&x<p.x+p.w+24&&y>p.y-24&&y<p.y+p.h+24})}
+function inBuilding(x,y,m){return buildings.some(function(b){return !b.plaza&&x>b.x-(m||0)&&x<b.x+b.w+(m||0)&&y>b.y-(m||0)&&y<b.y+b.h+(m||0)})}
+var trees=[],flowers=[];
+for(var i=0;i<700&&trees.length<120;i++){var tx=rand(50,WORLD.w-50),ty=rand(50,WORLD.h-50);
+ if(!onPath(tx,ty)&&!inBuilding(tx,ty,46)&&!(tx>pond.x-40&&tx<pond.x+pond.w+40&&ty>pond.y-40&&ty<pond.y+pond.h+40))trees.push({x:tx,y:ty,r:rand(20,34),hue:pick(["#2f9e5f","#3cb371","#27854e","#57b06a"])})}
+for(var j=0;j<520;j++){var fx=rand(30,WORLD.w-30),fy=rand(30,WORLD.h-30);
+ if(!onPath(fx,fy)&&!inBuilding(fx,fy,8))flowers.push({x:fx,y:fy,c:pick(["#ffd166","#ff8fab","#ffffff","#c3a6ff"])})}
+
+/* ---------- state ---------- */
+var S={
+ cash:100000, goal:200000, month:1, monthT:60, started:false,
+ bond:0, monthly:0, monthlyFund:0,
+ trades:0, talks:0, newsRead:0, chaptersDone:0, claimed:{},
+ affection:0, selStock:0, guildTab:"quest", chapter:null, quizDone:{},
+ options:[], news:[], interior:null, outfit:"green", ownedOutfits:{green:true},
+ achengOutfit:"pink", ownedAcheng:{pink:true}, achengFollow:true,
+ property:0, propertyTier:-1, companyValue:0, companyLv:0, companyInvested:0,
+ friends:{}, miniWins:0, eventsSeen:0, playerName:"", roomCode:"", boardTab:"week",
+ boardRows:null, boardStatus:"", exam:null, miniTab:"quiz", mem:null, memRewardMonth:0,
+ sportRewardMonth:0, quizRewardMonth:0, fees:0, orders:{}, musicOn:true, tutorialStep:-1,
+ friendMsgMonth:0
+};
+var stocks=[
+ {name:"星光科技",code:"STK",price:128,vol:.016,shares:0,avg:0,desc:"做晶片同AI，升得快跌得快。"},
+ {name:"港灣銀行",code:"HBN",price:46,vol:.007,shares:0,avg:0,desc:"穩陣派息，波動細。"},
+ {name:"綠能電力",code:"GRN",price:32,vol:.009,shares:0,avg:0,desc:"太陽能加風電，政策受惠。"},
+ {name:"雲端網絡",code:"CLD",price:86,vol:.013,shares:0,avg:0,desc:"雲端服務，增長型。"},
+ {name:"健康藥業",code:"MED",price:64,vol:.010,shares:0,avg:0,desc:"新藥成敗決定一切。"},
+ {name:"飛翔航空",code:"FLY",price:18,vol:.018,shares:0,avg:0,desc:"油價同旅客量話事，最刺激。"},
+ {name:"美味餐飲",code:"FOOD",price:27,vol:.009,shares:0,avg:0,desc:"連鎖餐廳，現金流穩。"},
+ {name:"遊戲娛樂",code:"GAME",price:58,vol:.017,shares:0,avg:0,desc:"新遊戲爆唔爆，決定股價。"},
+ {name:"電動車廠",code:"EV",price:142,vol:.015,shares:0,avg:0,desc:"銷量增長快，競爭都大。"},
+ {name:"地產發展",code:"PROP",price:39,vol:.011,shares:0,avg:0,desc:"樓市同息口最影響佢。"},
+ {name:"零售百貨",code:"SHOP",price:22,vol:.008,shares:0,avg:0,desc:"消費旺，佢就旺。"},
+ {name:"半導體設備",code:"CHIP",price:176,vol:.014,shares:0,avg:0,desc:"晶片周期上落大。"}
+];
+stocks.forEach(function(st){st.shortShares=0;st.shortAvg=0});
+stocks.forEach(function(st){st.open=st.price;st.hist=[];var p=st.price*rand(.9,1);
+ for(var k=0;k<40;k++){var o=p,c=o*(1+rand(-1,1)*st.vol*1.6);st.hist.push({o:o,c:c,h:Math.max(o,c)*1.004,l:Math.min(o,c)*.996});p=c}
+ st.price=p;st.open=st.hist[0].o});
+var funds=[
+ {name:"全球指數基金",fee:"0.08%",price:210,vol:.006,units:0,desc:"買晒全世界大公司，最懶最穩。"},
+ {name:"科技成長基金",fee:"0.65%",price:154,vol:.012,units:0,desc:"專攻科技股，收費貴啲。"},
+ {name:"穩健債券基金",fee:"0.25%",price:102,vol:.0025,units:0,desc:"主要買債券，慢慢升。"},
+ {name:"派息基金",fee:"0.35%",price:88,vol:.005,units:0,desc:"揀派息穩陣嘅公司。"},
+ {name:"亞洲成長基金",fee:"0.85%",price:126,vol:.010,units:0,desc:"亞洲市場，機會同波動都大。"}
+];
+funds.forEach(function(f){f.open=f.price});
+function stockValue(){return stocks.reduce(function(a,s){return a+(s.shares-s.shortShares)*s.price},0)}
+function fundValue(){return funds.reduce(function(a,f){return a+f.units*f.price},0)}
+function optionValue(){return S.options.reduce(function(a,o){var st=stocks[o.stock];
+ var intr=o.type==="call"?Math.max(0,st.price-o.strike):Math.max(0,o.strike-st.price);return a+intr*100},0)}
+function netWorth(){return S.cash+stockValue()+fundValue()+S.bond+optionValue()+S.property+S.companyValue}
+
+/* ---------- NPCs ---------- */
+var npcs=[
+ {name:"阿明",role:"新手散戶",x:820,y:660,skin:"#ffd9b3",hair:"#222",shirt:"#e0524d",hairStyle:0,lines:["我琴日全倉買咗飛翔航空，瞓唔着啊……","聽講邊隻升就追邊隻，點解次次接火棒？","你教我啦，倉位係咪唔好一次過買晒？"]},
+ {name:"美玲姨",role:"退休教師",x:760,y:430,skin:"#f2c49b",hair:"#888",shirt:"#805ad5",hairStyle:1,lines:["我月供咗二十年，唔使日日望住個市。","後生仔，唔好借錢買股票啊。","慢慢嚟，複息係最勁嘅魔法。"]},
+ {name:"強哥",role:"價值投資者",x:430,y:650,skin:"#e8b088",hair:"#111",shirt:"#2b6cb0",hairStyle:2,lines:["平先買，貴就等。股票係公司一部分，唔係彩票。","市場恐慌嗰陣，先係我入貨嗰陣。","睇公司賺唔賺錢，唔好淨係睇條線。"]},
+ {name:"小雪",role:"基金經理",x:1180,y:430,skin:"#ffe3c2",hair:"#5b3a1e",shirt:"#0f9d6c",hairStyle:1,lines:["收費差1%，三十年後差好遠㗎。","唔識揀股？買指數基金已經贏好多人。","分散唔係買十隻同一類股票啊。"]},
+ {name:"阿達",role:"新聞記者",x:1500,y:800,skin:"#d99e6a",hair:"#000",shirt:"#dd8a2e",hairStyle:0,lines:["有消息！但記住，新聞出街嗰陣股價多數已經郁咗。","假消息周圍都係，入新聞社睇清楚先。","業績好唔代表股價升，市場睇嘅係預期。"]},
+ {name:"陳伯",role:"債券老人",x:760,y:270,skin:"#f2c49b",hair:"#ddd",shirt:"#4a6b5d",hairStyle:2,lines:["債券就係借錢俾政府同大公司，收息。","後生可以進取啲，老咗就要穩陣。","銀行嗰邊有債券賣，去睇吓啦。"]},
+ {name:"Yuki",role:"科技分析員",x:1250,y:660,skin:"#ffe9d2",hair:"#7a4fd0",shirt:"#2e8fb8",hairStyle:1,lines:["星光科技出新晶片，不過估值已經好高。","增長股最怕增長放慢，一跌就好甘。","我會睇埋現金流，唔係淨係聽故仔。"]},
+ {name:"小美",role:"咖啡店店主",x:1960,y:1230,skin:"#ffe3c2",hair:"#8a4b2a",shirt:"#975a16",hairStyle:1,lines:["入嚟飲杯咖啡啦，朋友傾偈最緊要。","今日有新豆，試吓？","投資之餘，都要識享受生活。"]},
+ {name:"阿Ken",role:"創業家",x:1960,y:820,skin:"#e8b088",hair:"#111",shirt:"#2b6cb0",hairStyle:0,lines:["開公司唔係淨係有夢想，現金流先係命。","我公司今個月終於賺錢啦！","請人之前，先計清楚成本。"]},
+ {name:"婆婆",role:"地產老街坊",x:2340,y:430,skin:"#f2c49b",hair:"#eee",shirt:"#2f855a",hairStyle:2,lines:["買樓自住同投資係兩回事，諗清楚。","收租穩陣，但都要留維修錢。","唔好借到盡，留返安全墊。"]},
+ {name:"阿聰",role:"遊戲高手",x:2340,y:820,skin:"#ffd9b3",hair:"#2e8fb8",shirt:"#e0524d",hairStyle:0,lines:["去遊戲中心挑戰記憶同射門啦！","玩遊戲都要有策略，唔好亂撳。","贏咗有獎金，不過唔好沉迷。"]},
+ {name:"阿澄",role:"你女朋友",x:520,y:1010,skin:"#ffe3c2",hair:"#3a2314",shirt:"#d65f8e",hairStyle:1,lines:["你嚟啦！今日個市點啊？","唔好亂咁槓桿啊，我驚你坐艇……","攰就返我屋企休息吓啦，我煲咗湯。","賺到錢要請我食飯，蝕咗就一齊檢討。"]}
+];
+npcs.forEach(function(n){n.tx=n.x;n.ty=n.y;n.wait=rand(0,3);n.dir=1;n.moving=false;n.phase=rand(0,6)});
+var player={x:900,y:860,dir:1,moving:false,phase:0,target:null};
+var acheng={name:"阿澄",x:856,y:870,dir:1,moving:false,phase:0,skin:"#ffe3c2",hair:"#3a2314",shirt:"#d65f8e",hairStyle:1,isAcheng:true};
+var trail=[];
+
+/* ---------- chapters & quests ---------- */
+var chapters=[
+ ["錢點解要投資","物價年年升，錢放喺度會慢慢縮水。投資係要跑贏通脹，唔係要一夜暴富。","點解要投資？",["跑贏通脹","保證賺錢","唔使做嘢"],0],
+ ["乜係股票","買股票即係買咗間公司一小部分。公司賺錢，你有份；公司蝕錢，你都要捱。","買股票等於？",["借錢俾公司","擁有公司一部分","買彩票"],1],
+ ["股價點嚟","股價由買賣雙方決定：想買嘅人多過想賣，價就升。短期睇情緒，長期睇公司賺錢能力。","短期股價主要受咩影響？",["公司廠房大細","市場情緒同供求","老闆身高"],1],
+ ["K線點睇","一支K線睇四個價：開市、收市、最高、最低。綠色收市高過開市，紅色相反。唔好淨係睇一支就衝。","綠色K線代表？",["收市高過開市","一定會再升","冇人買"],0],
+ ["倉位大小","唔好一次過買晒。分段買、用四分一倉試，估錯都仲有子彈。倉位管理比揀股更重要。","新手入市最好？",["全倉一隻","分段細倉開始","借錢加碼"],1],
+ ["分散投資","唔好將所有雞蛋放同一籃。唔同行業、唔同資產，一邊跌另一邊頂住。","分散嘅目的係？",["賺得最快","降低整體風險","唔使睇市"],1],
+ ["債券係乜","債券係借錢俾政府或公司，定期收息，到期攞返本金。回報低過股票，但穩陣好多。","債券嘅本質係？",["借貸收息","擁有公司","賭方向"],0],
+ ["基金同收費","基金係一籃子股票，由經理幫你揀。收費每年扣，差1%長遠差好遠，揀低收費。","揀基金要留意？",["個名好唔好聽","收費高低","經理靚唔靚仔"],1],
+ ["ETF同指數","指數基金一次過買晒成個市場，收費最平。大部分專業經理都跑唔贏指數。","指數基金嘅好處？",["保證升","平同分散","冇風險"],1],
+ ["月供嘅威力","每月定額買，貴嗰陣買少啲、平嗰陣買多啲，自動平均成本，唔使估市。","月供點幫到你？",["估中最低點","平均買入成本","免收費"],1],
+ ["股息係乜","公司將部分盈利派俾股東，叫股息。派息穩陣嘅公司，通常生意都穩陣。","股息嚟自？",["公司盈利","政府派錢","其他股東"],0],
+ ["公司賺唔賺錢","買之前睇公司有冇真金白銀賺錢、債多唔多。冇盈利嘅故仔股，跌起上嚟冇底。","買股前最重要睇？",["公司盈利同負債","股價平唔平","有冇人推介"],0],
+ ["平定貴點分","股價平唔等於抵。市盈率即係用幾多年盈利先回本：太高代表市場期望好高，要小心。","市盈率好高代表？",["一定抵買","市場期望高、要小心","公司冇錢"],1],
+ ["牛市熊市","市場有週期：升得多會調整，跌到盡會反彈。最忌高位貪心、低位驚青斬倉。","熊市最忌？",["繼續月供","驚青低位斬倉","檢討組合"],1],
+ ["新聞真假","消息出街前股價往往已郁。見到「必升」推介要打折，查清楚來源先好行動。","見到必升消息應該？",["即刻全倉","查證先行動","借錢買"],1],
+ ["期權係乜","期權係用細錢買一個權利：睇升買認購、睇跌買認沽。估錯方向，權利金可以歸零。","期權最大風險係？",["冇風險","權利金歸零","要買成間公司"],1],
+ ["槓桿同止蝕","槓桿放大賺蝕，方向錯可以輸晒。入市前諗定：跌幾多就走，唔好溝淡死捱。","用槓桿之前要諗？",["點樣贏更多","最壞輸幾多","邊個介紹"],1],
+ ["長線價值投資","買好公司、平價買、耐心等。時間係好公司嘅朋友，係爛公司嘅敵人。","價值投資核心係？",["日日炒出炒入","好公司平價長揸","追熱門股"],1]
+];
+var quests=[
+ {id:"q1",name:"第一次交易",desc:"喺證券行買或賣一次",reward:1000,check:function(){return S.trades>=1}},
+ {id:"q2",name:"識吓街坊",desc:"同居民傾偈3次",reward:1000,check:function(){return S.talks>=3}},
+ {id:"q3",name:"睇新聞",desc:"入新聞社睇一次消息",reward:800,check:function(){return S.newsRead>=1}},
+ {id:"q4",name:"上堂增值",desc:"完成3個金融章節",reward:2000,check:function(){return S.chaptersDone>=3}},
+ {id:"q5",name:"唔好放同一籃",desc:"同時持有3隻或以上股票／基金",reward:2500,check:function(){return stocks.filter(function(s){return s.shares>0}).length+funds.filter(function(f){return f.units>0}).length>=3}},
+ {id:"q6",name:"穩陣底倉",desc:"買入債券或開月供計劃",reward:1500,check:function(){return S.bond>0||S.monthly>0}},
+ {id:"q7",name:"學晒全科",desc:"完成全部18個章節",reward:10000,check:function(){return S.chaptersDone>=18}},
+ {id:"q8",name:"小鎮富豪",desc:"資產達到HK$300,000",reward:8000,check:function(){return netWorth()>=300000}},
+ {id:"q9",name:"有樓一族",desc:"買入任何物業",reward:6000,check:function(){return S.property>0}},
+ {id:"q10",name:"做老闆",desc:"開自己公司",reward:6000,check:function(){return S.companyLv>0}},
+ {id:"q11",name:"遊戲達人",desc:"小遊戲贏3次",reward:3000,check:function(){return S.miniWins>=3}},
+ {id:"q12",name:"換個新造型",desc:"買入一套新衫",reward:2000,check:function(){return Object.keys(S.ownedOutfits).length>=2}}
+];
+var board=[
+ {name:"強哥",wealth:342000},{name:"小雪",wealth:286000},{name:"美玲姨",wealth:214000},
+ {name:"Yuki",wealth:168000},{name:"陳伯",wealth:142000},{name:"阿達",wealth:96000},{name:"阿明",wealth:61000}
+];
+var newsPool=[
+ ["星光科技新晶片出貨","訂單排到下年，市場睇好。",0,.05],["星光科技被質疑估值過高","分析員話升得太急。",0,-.045],
+ ["港灣銀行加派息","盈利穩陣，股東有著數。",1,.025],["港灣銀行壞帳微升","管理層話影響有限。",1,-.02],
+ ["政府加碼綠能補貼","綠能電力直接受惠。",2,.04],["陰天多日，太陽能發電跌","綠能電力短期受壓。",2,-.03],
+ ["雲端網絡大客續約","收入鎖定三年。",3,.04],["雲端網絡伺服器故障","客戶投訴，股價受壓。",3,-.035],
+ ["健康藥業新藥獲批","市場即刻炒上。",4,.06],["健康藥業臨床數據平平","投資者失望。",4,-.05],
+ ["假期旅客爆棚","飛翔航空班班滿座。",5,.05],["油價急升","航空股成本大增。",5,-.055],
+ ["央行暗示減息","成個市場氣氛好轉。",-1,.02],["通脹數據高過預期","市場驚加息，齊齊跌。",-1,-.02],
+ ["美味餐飲開新分店","排隊人龍長，市場睇好。",6,.035],["食物成本上升","餐飲股毛利受壓。",6,-.03],
+ ["遊戲娛樂新作爆紅","下載量衝上榜首。",7,.06],["遊戲娛樂新作延期","玩家失望，股價回落。",7,-.045],
+ ["電動車廠銷量創新高","交付量大升。",8,.05],["電動車價格戰加劇","車廠利潤受壓。",8,-.04],
+ ["樓市成交回升","地產發展受惠。",9,.04],["息口維持高位","地產股受壓。",9,-.035],
+ ["零售百貨節日銷情旺","消費氣氛好轉。",10,.03],["零售百貨庫存偏高","要減價清貨。",10,-.03],
+ ["半導體設備訂單大增","晶片廠擴產。",11,.05],["晶片周期轉弱","設備訂單放慢。",11,-.045]
+];
+function pushNews(t,d){S.news.unshift({t:t,d:d,month:S.month});if(S.news.length>14)S.news.pop()}
+pushNews("小鎮開市","新嚟嘅投資者陸續到埗，證券行好熱鬧。");
+pushNews("美玲姨月供二十年","佢話：唔使估市，堅持就得。");
+pushNews("強哥低調入貨","佢話平先買，貴就等。");
+
+/* ---------- toast / dialogue ---------- */
+var toastTimer=null;
+function toast(msg){var t=$("toast");t.textContent=msg;t.classList.add("show");
+ clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove("show")},2600)}
+var dlg=null;
+function showDialogue(name,text,onNext){dlg={name:name,onNext:onNext||null};
+ $("dlgName").textContent=name;$("dlgText").textContent=text;
+ $("dlgClose").style.display="";$("dlgNext").style.display="";
+ document.querySelectorAll(".dlg-choice").forEach(function(x){x.remove()});
+ $("dlgNext").textContent=onNext?"下一句":"知道";$("dialogue").classList.add("show")}
+function showChoices(name,text,choices){showDialogue(name,text,null);
+ $("dlgClose").style.display="none";$("dlgNext").style.display="none";
+ choices.forEach(function(c){var b=document.createElement("button");b.className="dlg-choice";b.type="button";
+  b.textContent=c[0];b.onclick=function(){hideDialogue();c[1]()};$("dlgBtns").appendChild(b)})}
+function hideDialogue(){$("dialogue").classList.remove("show");dlg=null}
+$("dlgClose").onclick=hideDialogue;
+$("dlgNext").onclick=function(){if(dlg&&dlg.onNext){var f=dlg.onNext;f()}else hideDialogue()};
+/* ---------- market ---------- */
+function tickMarket(){
+ stocks.forEach(function(st){
+  var drift=(Math.random()+Math.random()+Math.random()-1.5)/1.5;
+  var o=st.price,c=Math.max(1,o*(1+drift*st.vol*1.7));
+  st.hist.push({o:o,c:c,h:Math.max(o,c)*(1+Math.random()*.004),l:Math.min(o,c)*(1-Math.random()*.004)});
+  if(st.hist.length>44)st.hist.shift();st.price=c;
+ });
+ funds.forEach(function(f){f.price=Math.max(10,f.price*(1+(Math.random()-.47)*f.vol*2))});
+ board.forEach(function(b){b.wealth*=1+(Math.random()-.48)*.012});
+ /* options expiry */
+ for(var i=S.options.length-1;i>=0;i--){var o=S.options[i];o.left--;
+  if(o.left<=0){var st=stocks[o.stock];
+   var pay=(o.type==="call"?Math.max(0,st.price-o.strike):Math.max(0,o.strike-st.price))*100;
+   S.cash+=pay;recordTrade("expiry",st,pay,pay-o.prem);S.options.splice(i,1);
+   toast("期權到期："+st.name+(o.type==="call"?"認購":"認沽")+" 收回 "+fmtS(pay));
+   pushNews("期權結算",st.name+"期權到期，有人收回"+fmtS(pay)+"。");
+  }}
+ checkOrders();
+ updateHud();refreshLive();
+}
+function checkOrders(){
+ stocks.forEach(function(st,i){var o=S.orders[i];if(!o)return;
+  if(st.shares>0&&o.tp&&st.price>=o.tp){var g=st.shares*(st.price-st.avg);
+   S.cash+=st.shares*st.price;recordTrade("sell",st,st.shares*st.price,g);st.shares=0;st.avg=0;o.tp=0;
+   toast("止賺觸發："+st.name+" 盈虧 "+fmtS(g));sfx("win");floatText(player.x,player.y-90,"止賺 "+fmtS(g),"#0f9d6c")}
+  else if(st.shares>0&&o.sl&&st.price<=o.sl){var g2=st.shares*(st.price-st.avg);
+   S.cash+=st.shares*st.price;recordTrade("sell",st,st.shares*st.price,g2);st.shares=0;st.avg=0;o.sl=0;
+   toast("止蝕觸發："+st.name+" 盈虧 "+fmtS(g2));sfx("lose")}
+  if(st.shortShares>0&&o.tp&&st.price<=o.tp){coverShort(i,true,"止賺")}
+  else if(st.shortShares>0&&o.sl&&st.price>=o.sl){coverShort(i,true,"止蝕")}
+ });
+}
+function coverShort(i,auto,label){
+ var st=stocks[i];if(st.shortShares<=0)return 0;
+ var cost=st.shortShares*st.price,gain=st.shortShares*(st.shortAvg-st.price);
+ S.cash-=cost;S.trades++;recordTrade("cover",st,cost,gain);
+ st.shortShares=0;st.shortAvg=0;
+ toast((label?label+"觸發：":"平倉：")+st.name+" 盈虧 "+fmtS(gain));
+ sfx(gain>=0?"win":"lose");updateHud();return gain;
+}
+function fireNews(){
+ var n=pick(newsPool);pushNews(n[0],n[1]);
+ if(n[2]>=0){var st=stocks[n[2]];st.price=Math.max(1,st.price*(1+n[3]))}
+ else stocks.forEach(function(s){s.price=Math.max(1,s.price*(1+n[3]*rand(.6,1.3)))});
+ toast("📰 "+n[0]);updateHud();refreshLive();
+}
+function advanceMonth(fromRest){
+ S.month++;S.monthT=60;
+ var msgs=[];
+ if(S.bond>0){var interest=S.bond*.004;S.cash+=interest;msgs.push("債券利息 +"+fmtS(interest))}
+ if(S.monthly>0){if(S.cash>=S.monthly){S.cash-=S.monthly;var f=funds[S.monthlyFund];
+   f.units+=S.monthly/f.price;msgs.push("月供買入"+f.name+" "+fmtS(S.monthly))}
+  else msgs.push("現金唔夠，今個月月供暫停")}
+ if(S.property>0){var rent=Math.round(S.property*.004);S.cash+=rent;S.property*=1.003;
+  msgs.push("租金 +"+fmtS(rent))}
+ if(S.companyLv>0){var profit=Math.round(S.companyInvested*(rand(-.03,.09)+S.companyLv*.008));
+  S.cash+=profit;S.companyValue=Math.max(20000,S.companyValue*(1+rand(-.02,.05)));
+  msgs.push("公司"+(profit>=0?"盈利 +":"虧損 ")+fmtS(profit));
+  pushNews("你間公司月結",profit>=0?"今個月賺 "+fmtS(profit)+"，員工士氣高。":"今個月蝕 "+fmtS(-profit)+"，要檢討成本。")}
+ if(fromRest){for(var k=0;k<6;k++)tickMarket()}
+ queueSync();
+ toast("第"+S.month+"月"+(msgs.length?"："+msgs.join("；"):""));
+ updateHud();
+}
+function updateHud(){
+ var nw=netWorth();
+ $("netWorth").textContent=fmt(nw);
+ $("cashHud").textContent="現金 "+fmtS(S.cash);
+ $("goalHud").textContent="目標 "+fmtS(S.goal);
+ $("monthHud").textContent="第"+S.month+"月 · 章節 "+S.chaptersDone+"/18";
+ $("goalBar").style.width=clamp(nw/S.goal*100,2,100)+"%";
+ if(nw>=S.goal&&S.started){var reached=S.goal;S.goal*=2;burst(player.x,player.y-60);
+  sfx("win");submitScore();showDialogue("🎉 目標達成！","資產突破 "+fmt(reached)+"！下一個目標："+fmt(S.goal)+"。繼續行，繼續學。");
+  updateHud()}
+}
+setInterval(function(){if(!S.started)return;tickMarket()},1400);
+setInterval(function(){if(!S.started)return;fireNews()},21000);
+setInterval(function(){if(!S.started)return;S.monthT--;if(S.monthT<=0)advanceMonth(false)},1000);
+setInterval(function(){if(S.started&&!openId&&!dlg&&Math.random()<.75)fireEvent()},52000);
+
+/* ---------- panels ---------- */
+var openId=null;
+function openPanel(id,title,tag,html){openId=id;$("sheetTitle").textContent=title;
+ $("sheetTag").textContent=tag||"";$("sheetBody").innerHTML=html;
+ $("overlay").classList.add("show");$("sheetBody").scrollTop=0;afterRender()}
+function closePanel(){openId=null;$("overlay").classList.remove("show")}
+$("closeBtn").onclick=closePanel;
+$("overlay").addEventListener("pointerdown",function(e){if(e.target===$("overlay"))closePanel()});
+function statsHtml(){return '<div class="stat-row">'+
+ '<div class="stat"><span>總資產</span><b data-live="nw">'+fmt(netWorth())+'</b></div>'+
+ '<div class="stat"><span>現金</span><b data-live="cash">'+fmt(S.cash)+'</b></div>'+
+ '<div class="stat"><span>目標</span><b>'+fmt(S.goal)+'</b></div></div>'}
+function refreshLive(){
+ document.querySelectorAll("[data-live]").forEach(function(el){
+  el.textContent=el.dataset.live==="nw"?fmt(netWorth()):fmt(S.cash)});
+ document.querySelectorAll("[data-sp]").forEach(function(el){
+  var st=stocks[+el.dataset.sp];el.textContent="$"+st.price.toFixed(2)});
+ document.querySelectorAll("[data-schg]").forEach(function(el){
+  var st=stocks[+el.dataset.schg],ch=st.price/st.open-1;
+  el.textContent=pct(ch);el.className=ch>=0?"up":"down"});
+ document.querySelectorAll("[data-fp]").forEach(function(el){
+  el.textContent="$"+funds[+el.dataset.fp].price.toFixed(2)});
+ document.querySelectorAll("[data-optleft]").forEach(function(el){
+  var o=S.options[+el.dataset.optleft];if(o)el.textContent="剩 "+o.left+" 格到期"});
+ if(openId==="broker")drawChart();
+}
+function afterRender(){if(openId==="broker")drawChart()}
+
+function renderBroker(){
+ var st=stocks[S.selStock],ch=st.price/st.open-1;
+ var rows=stocks.map(function(s,i){var c=s.price/s.open-1;
+  return '<button class="stock-row'+(i===S.selStock?" on":"")+'" data-act="selStock" data-i="'+i+'">'+
+  '<span class="nm"><b>'+s.name+'</b><span>'+s.code+(s.shares>0?" · 持 "+s.shares+" 股":"")+'</span></span>'+
+  '<span class="price"><span data-sp="'+i+'">$'+s.price.toFixed(2)+'</span><small data-schg="'+i+'" class="'+(c>=0?"up":"down")+'">'+pct(c)+'</small></span></button>'}).join("");
+ var hold=st.shares>0?("持有 "+st.shares+" 股 · 平均成本 $"+st.avg.toFixed(2)+" · 現值 "+fmt(st.shares*st.price)+
+   " · 盈虧 "+fmtS(st.shares*(st.price-st.avg))):"未持有呢隻股票";
+ openPanel("broker","證券行","模擬數據",
+  '<p class="lead">'+st.desc+' 綠K升、紅K跌。唔好全倉，分段買。</p>'+statsHtml()+
+  '<canvas id="chart" width="640" height="380"></canvas>'+rows+
+  '<div class="card"><h3>'+st.name+' <span data-sp="'+S.selStock+'">$'+st.price.toFixed(2)+'</span> <span data-schg="'+S.selStock+'" class="'+(ch>=0?"up":"down")+'">'+pct(ch)+'</span></h3><p>'+hold+'</p>'+
+  '<div class="btn-row"><button class="btn" data-act="buyStock" data-f="0.25">買 ¼ 倉</button>'+
+  '<button class="btn" data-act="buyStock" data-f="0.5">買 ½ 倉</button>'+
+  '<button class="btn" data-act="buyStock" data-f="1">全倉買</button></div>'+
+  '<div class="btn-row"><button class="btn sell" data-act="sellStock" data-f="0.5">賣一半</button>'+
+  '<button class="btn sell" data-act="sellStock" data-f="1">全部賣出</button></div></div>');
+}
+function drawChart(){
+ var cv=$("chart");if(!cv)return;var ctx=cv.getContext("2d");
+ var W=cv.width,H=cv.height,st=stocks[S.selStock],hist=st.hist;
+ ctx.clearRect(0,0,W,H);
+ var hi=-1e9,lo=1e9;hist.forEach(function(c){hi=Math.max(hi,c.h);lo=Math.min(lo,c.l)});
+ var pad=(hi-lo)*.12||1;hi+=pad;lo-=pad;
+ var y=function(v){return H-24-(v-lo)/(hi-lo)*(H-48)};
+ ctx.strokeStyle="rgba(255,255,255,.14)";ctx.fillStyle="rgba(255,255,255,.65)";ctx.font="20px sans-serif";
+ for(var g=0;g<4;g++){var v=lo+(hi-lo)*g/3,yy=y(v);
+  ctx.beginPath();ctx.moveTo(8,yy);ctx.lineTo(W-76,yy);ctx.stroke();
+  ctx.fillText(v.toFixed(0),W-68,yy+6)}
+ var bw=(W-92)/hist.length;
+ hist.forEach(function(c,i){var x=10+i*bw,up=c.c>=c.o;
+  ctx.strokeStyle=up?"#2ee6a8":"#ff6b66";ctx.fillStyle=up?"#2ee6a8":"#ff6b66";
+  ctx.beginPath();ctx.moveTo(x+bw/2,y(c.h));ctx.lineTo(x+bw/2,y(c.l));ctx.stroke();
+  var t=y(Math.max(c.o,c.c)),b=y(Math.min(c.o,c.c));
+  ctx.fillRect(x+1,t,Math.max(2,bw-2),Math.max(2,b-t))});
+ /* MA5 */
+ ctx.strokeStyle="#ffd166";ctx.lineWidth=2.5;ctx.beginPath();
+ hist.forEach(function(c,i){if(i<4)return;var m=0;for(var k=0;k<5;k++)m+=hist[i-k].c;m/=5;
+  var x=10+i*bw+bw/2;i===4?ctx.moveTo(x,y(m)):ctx.lineTo(x,y(m))});
+ ctx.stroke();ctx.lineWidth=1;
+ ctx.fillStyle="#ffd166";ctx.font="bold 19px sans-serif";ctx.fillText("— 5格平均線",12,26);
+}
+function renderBank(){
+ openPanel("bank","銀行","債券 · 月供",
+  '<p class="lead">債券：借錢俾政府同大公司，每月收息（年息約4.8%），穩陣但慢。月供：每月自動買基金，唔使估市。</p>'+statsHtml()+
+  '<div class="card"><h3>債券持有：'+fmt(S.bond)+'</h3><p>每月利息約 '+fmtS(S.bond*.004)+'，直接入現金。</p>'+
+  '<div class="btn-row"><button class="btn" data-act="buyBond" data-a="10000">買 $10,000</button>'+
+  '<button class="btn" data-act="buyBond" data-a="30000">買 $30,000</button>'+
+  '<button class="btn sell" data-act="sellBond">全部賣出</button></div></div>'+
+  '<div class="card"><h3>月供計劃：'+(S.monthly>0?fmt(S.monthly)+" / 月 → "+funds[S.monthlyFund].name:"未開")+'</h3>'+
+  '<p>每個遊戲月（60秒）自動扣款買入。貴買少、平買多，平均成本。距離下個月 '+S.monthT+' 秒。</p>'+
+  '<div class="chips">'+funds.map(function(f,i){return '<button class="chip'+(i===S.monthlyFund?" on":"")+'" data-act="monthlyFund" data-i="'+i+'">'+f.name+'</button>'}).join("")+'</div>'+
+  '<div class="btn-row"><button class="btn" data-act="setMonthly" data-a="2000">月供 $2,000</button>'+
+  '<button class="btn" data-act="setMonthly" data-a="5000">月供 $5,000</button>'+
+  '<button class="btn ghost" data-act="setMonthly" data-a="0">停月供</button></div></div>');
+}
+function renderFund(){
+ openPanel("fund","基金公司","一籃子 · 分散",
+  '<p class="lead">基金一次過買好多公司，唔使自己揀。留意收費：年年扣，越平越好。</p>'+statsHtml()+
+  funds.map(function(f,i){var ch=f.price/f.open-1;
+   return '<div class="card"><h3>'+f.name+' <span data-fp="'+i+'">$'+f.price.toFixed(2)+'</span> <span class="'+(ch>=0?"up":"down")+'">'+pct(ch)+'</span></h3>'+
+   '<p>'+f.desc+' 年費 '+f.fee+'。'+(f.units>0?"持有 "+f.units.toFixed(2)+" 單位，現值 "+fmt(f.units*f.price)+"。":"未持有。")+'</p>'+
+   '<div class="btn-row"><button class="btn" data-act="buyFund" data-i="'+i+'" data-a="10000">買 $10,000</button>'+
+   '<button class="btn" data-act="buyFund" data-i="'+i+'" data-a="30000">買 $30,000</button>'+
+   '<button class="btn sell" data-act="sellFund" data-i="'+i+'">全部賣出</button></div></div>'}).join(""));
+}
+function renderOptions(){
+ var st=stocks[S.selStock],prem=st.price*.045*100;
+ var mine=S.options.length?S.options.map(function(o,i){var s=stocks[o.stock];
+   var intr=(o.type==="call"?Math.max(0,s.price-o.strike):Math.max(0,o.strike-s.price))*100;
+   return '<div class="list-row"><div class="grow"><b>'+s.name+' '+(o.type==="call"?"認購（睇升）":"認沽（睇跌）")+'</b>'+
+   '<small>行使價 $'+o.strike.toFixed(2)+' · 現價 <span data-sp="'+o.stock+'">$'+s.price.toFixed(2)+'</span> · 內在值 '+fmtS(intr)+' · 權利金 '+fmtS(o.prem)+'</small></div>'+
+   '<span class="badge" data-optleft="'+i+'">剩 '+o.left+' 格到期</span></div>'}).join("")
+  :'<p class="lead">未有期權合約。</p>';
+ openPanel("options","期權塔","高風險 · 細注",
+  '<p class="lead">期權係買一個權利：睇升買認購，睇跌買認沽。每張對應100股，約30格後到期。方向估錯，權利金可以歸零——細注玩，唔好上頭。</p>'+statsHtml()+
+  '<div class="chips">'+stocks.map(function(s,i){return '<button class="chip'+(i===S.selStock?" on":"")+'" data-act="selStockOpt" data-i="'+i+'">'+s.name+'</button>'}).join("")+'</div>'+
+  '<div class="card"><h3>'+st.name+' 現價 <span data-sp="'+S.selStock+'">$'+st.price.toFixed(2)+'</span></h3>'+
+  '<p>每張權利金約 '+fmt(prem)+'。到期時升過行使價，認購先有錢收；跌穿，認沽先有錢收。</p>'+
+  '<div class="btn-row"><button class="btn" data-act="buyOption" data-t="call">買認購（睇升）</button>'+
+  '<button class="btn sell" data-act="buyOption" data-t="put">買認沽（睇跌）</button></div></div>'+
+  '<div class="card"><h3>我嘅合約</h3>'+mine+'</div>');
+}
+function renderNews(){
+ S.newsRead++;
+ openPanel("news","新聞社","消息影響股價",
+  '<p class="lead">消息一出，股價即刻郁。記住：新聞出街嗰陣，市場多數已經反映咗，唔好見到先追。</p>'+
+  S.news.map(function(n){return '<div class="news-item"><b>'+n.t+'</b> <span class="badge">第'+n.month+'月</span><p>'+n.d+'</p></div>'}).join(""));
+}
+function renderAcheng(){
+ var nw=netWorth(),pl=nw-100000;
+ var comment=pl>=20000?"賺咗咁多！記住唔好貪心，分散啲啊。":
+  pl>=0?"有進步喎，慢慢嚟，唔好心急。":
+  pl>=-15000?"暫時蝕少少唔緊要，檢討吓邊度估錯。":"蝕得有啲多……係咪倉位太重？去公會上吓堂先啦。";
+ openPanel("acheng","阿澄屋企","休息 · 聽佢講",
+  '<div class="card"><h3>阿澄 ❤×'+S.affection+'</h3><p>「'+comment+'」</p>'+
+  '<p>你而家資產 '+fmt(nw)+'，比起步 '+(pl>=0?"+":"")+fmtS(pl)+'。</p>'+
+  '<div class="btn-row"><button class="btn gold" data-act="achengTalk">同佢傾偈</button>'+
+  '<button class="btn" data-act="achengRest">休息到下個月</button></div>'+
+  '<p>休息會跳去下個月：收債券息、扣月供，股價行多幾格。</p></div>'+statsHtml());
+}
+function renderPlaza(){
+ var rows=board.map(function(b){return {name:b.name,wealth:b.wealth,me:false}});
+ rows.push({name:"你",wealth:netWorth(),me:true});
+ rows.sort(function(a,b){return b.wealth-a.wealth});
+ var myRank=rows.findIndex(function(r){return r.me})+1;
+ openPanel("plaza","龍虎榜廣場","按資產排名",
+  '<p class="lead">小鎮居民資產榜。你而家第 '+myRank+' 位，目標 '+fmt(S.goal)+'，翻倍再翻倍。</p>'+
+  rows.map(function(r,i){return '<div class="list-row"><span class="rank-num'+(r.me?" me":"")+'">'+(i+1)+'</span>'+
+   '<div class="grow"><b>'+esc(r.name)+(r.me?"（你）":"")+'</b></div><b>'+fmt(r.wealth)+'</b></div>'}).join(""));
+}
+function renderGuild(){
+ var tabs='<div class="tabs"><button class="tab'+(S.guildTab==="quest"?" on":"")+'" data-act="guildTab" data-t="quest">任務</button>'+
+  '<button class="tab'+(S.guildTab==="chapter"?" on":"")+'" data-act="guildTab" data-t="chapter">金融章節 '+S.chaptersDone+'/18</button></div>';
+ var body="";
+ if(S.guildTab==="quest"){
+  body=quests.map(function(q){var done=q.check(),claimed=S.claimed[q.id];
+   return '<div class="list-row"><div class="grow"><b>'+q.name+'</b><small>'+q.desc+' · 獎勵 '+fmtS(q.reward)+'</small></div>'+
+   (claimed?'<span class="badge done">已領取</span>':
+    done?'<button class="btn gold" style="flex:none;padding:10px 16px" data-act="claim" data-id="'+q.id+'">領獎</button>':
+    '<span class="badge">進行中</span>')+'</div>'}).join("");
+ }else if(S.chapter!==null){
+  var c=chapters[S.chapter],done=S.quizDone[S.chapter];
+  body='<button class="chip" data-act="chapterBack">← 返回章節列表</button>'+
+   '<div class="card" style="margin-top:12px"><h3>第'+(S.chapter+1)+'章：'+c[0]+'</h3><p>'+c[1]+'</p></div>'+
+   '<h3 style="margin:14px 0 10px">'+c[2]+'</h3><div id="quizBox">'+
+   c[3].map(function(o,i){return '<button class="quiz-opt" data-act="quiz" data-i="'+i+'">'+o+'</button>'}).join("")+'</div>'+
+   (done?'<p class="lead">呢章已完成，獎勵已攞。</p>':'<p class="lead">答啱獎勵 $2,000，解鎖下一章。</p>');
+ }else{
+  body=chapters.map(function(c,i){var done=S.quizDone[i],unlocked=i===0||S.quizDone[i-1];
+   return '<div class="list-row"><span class="rank-num">'+(i+1)+'</span>'+
+   '<div class="grow"><b>'+c[0]+'</b><small>'+(done?"已完成":unlocked?"可以開始":"完成上一章解鎖")+'</small></div>'+
+   (unlocked?'<button class="btn'+(done?" ghost":"")+'" style="flex:none;padding:10px 16px" data-act="chapter" data-i="'+i+'">'+(done?"重溫":"開始")+'</button>'
+             :'<span class="badge lock">未解鎖</span>')+'</div>'}).join("");
+ }
+ openPanel("guild","任務公會","做任務 · 學投資",tabs+body);
+}
+function renderTeleport(){
+ openPanel("teleport","快捷傳送","撳一下即到門口",
+  buildings.map(function(b){return '<button class="stock-row" data-act="teleport" data-id="'+b.id+'">'+
+   '<span class="rank-num">'+b.sign+'</span><span class="nm"><b>'+b.name+'</b><span>'+b.tag+'</span></span><b>去 →</b></button>'}).join("")+
+  '<p class="lead">鍾意行嘅話，搖桿慢慢探索，路邊有居民傾偈。</p>');
+}
+var renderers={broker:renderBroker,bank:renderBank,fund:renderFund,options:renderOptions,
+ news:renderNews,acheng:renderAcheng,plaza:renderPlaza,guild:renderGuild,teleport:renderTeleport};
+function enterBuilding(id){hideDialogue();
+ var b=buildings.find(function(x){return x.id===id});
+ if(!b||b.plaza){renderers[id]();return}
+ S.interior=id;closePanel();
+ player.x=VW/2;player.y=Math.max(430,VH-260);player.target=null;S.pendingCounter=false;
+ acheng.x=VW/2-52;acheng.y=VH-140;trail.length=0;
+ sfx("door");toast("入咗"+b.name+"，行去櫃檯撳掣");
+}
+function leaveInterior(){var b=buildings.find(function(x){return x.id===S.interior});
+ S.interior=null;closePanel();
+ if(b){player.x=b.doorX;player.y=b.doorY+44;acheng.x=player.x-46;acheng.y=player.y+8;trail.length=0}
+ player.target=null;sfx("door")}
+$("teleportBtn").onclick=function(){hideDialogue();renderTeleport()};
+$("helpBtn").onclick=function(){showDialogue("玩法",
+ "搖桿／撳地下／WASD 行動，阿澄跟住你。入建築行去櫃檯辦事，門口離開。證券行12隻股票做空止賺止蝕、換裝店換衫、地產買樓、創業開公司、遊戲中心小遊戲、咖啡店識朋友、廣場每週榜朋友房分享圖。資產翻倍就係目標。")};
+/* ---------- actions ---------- */
+document.addEventListener("click",function(e){
+ var el=e.target.closest("[data-act]");if(!el)return;
+ var act=el.dataset.act,i=+el.dataset.i;
+ if(act==="selStock"){S.selStock=i;renderBroker()}
+ else if(act==="selStockOpt"){S.selStock=i;renderOptions()}
+ else if(act==="buyStock"){var st=stocks[S.selStock],amt=S.cash*parseFloat(el.dataset.f);
+  var sh=Math.floor(amt/st.price);
+  if(sh<=0){toast("現金唔夠買一股");return}
+  var cost=sh*st.price,fee=cost*.001;S.fees+=fee;
+  st.avg=(st.avg*st.shares+st.price*sh)/(st.shares+sh);st.shares+=sh;
+  S.cash-=cost+fee;S.trades++;recordTrade("buy",st,cost,null);
+  toast("買入 "+st.name+" "+sh+" 股");sfx("buy");floatText(player.x,player.y-90,"買入 "+sh+" 股","#0f9d6c");
+  updateHud();renderBroker()}
+ else if(act==="sellStock"){var st2=stocks[S.selStock];
+  var sh2=parseFloat(el.dataset.f)===1?st2.shares:Math.floor(st2.shares/2);
+  if(sh2<=0){toast("冇貨可賣");return}
+  var gain=sh2*(st2.price-st2.avg),proceeds=sh2*st2.price,fee2=proceeds*.001;S.fees+=fee2;
+  S.cash+=proceeds-fee2;st2.shares-=sh2;
+  if(st2.shares===0)st2.avg=0;S.trades++;recordTrade("sell",st2,proceeds,gain);
+  toast("賣出 "+st2.name+" "+sh2+" 股，盈虧 "+fmtS(gain));
+  sfx(gain>=0?"win":"lose");updateHud();renderBroker()}
+ else if(act==="buyBond"){var a=+el.dataset.a;
+  if(S.cash<a){toast("現金唔夠");return}
+  S.cash-=a;S.bond+=a;recordTrade("buy",{name:"債券"},a,null);
+  toast("買入債券 "+fmtS(a));sfx("buy");updateHud();renderBank()}
+ else if(act==="sellBond"){if(S.bond<=0){toast("未持有債券");return}
+  S.cash+=S.bond;toast("賣出債券 "+fmtS(S.bond));S.bond=0;updateHud();renderBank()}
+ else if(act==="monthlyFund"){S.monthlyFund=i;renderBank()}
+ else if(act==="setMonthly"){S.monthly=+el.dataset.a;
+  toast(S.monthly>0?"月供開咗：每月 "+fmtS(S.monthly):"月供已停");renderBank()}
+ else if(act==="buyFund"){var f=funds[i],a2=+el.dataset.a;
+  if(S.cash<a2){toast("現金唔夠");return}
+  S.cash-=a2;f.units+=a2/f.price;S.trades++;recordTrade("buy",f,a2,null);
+  toast("買入 "+f.name+" "+fmtS(a2));sfx("buy");updateHud();renderFund()}
+ else if(act==="sellFund"){var f2=funds[i];
+  if(f2.units<=0){toast("未持有");return}
+  var v=f2.units*f2.price;S.cash+=v;f2.units=0;S.trades++;recordTrade("sell",f2,v,null);
+  toast("賣出 "+f2.name+" "+fmtS(v));sfx("sell");updateHud();renderFund()}
+ else if(act==="buyOption"){var st3=stocks[S.selStock],prem=st3.price*.045*100;
+  if(S.cash<prem){toast("現金唔夠俾權利金");return}
+  S.cash-=prem;S.options.push({stock:S.selStock,type:el.dataset.t,strike:st3.price,prem:prem,left:30});
+  S.trades++;recordTrade("buy",st3,prem,null);
+  toast("買入"+(el.dataset.t==="call"?"認購":"認沽")+"期權，權利金 "+fmtS(prem));sfx("buy");
+  updateHud();renderOptions()}
+ else if(act==="guildTab"){S.guildTab=el.dataset.t;S.chapter=null;renderGuild()}
+ else if(act==="chapter"){S.chapter=i;renderGuild()}
+ else if(act==="chapterBack"){S.chapter=null;renderGuild()}
+ else if(act==="quiz"){var c=chapters[S.chapter],box=$("quizBox");
+  box.querySelectorAll(".quiz-opt").forEach(function(b,bi){
+   b.classList.toggle("right",bi===c[4]);b.classList.toggle("wrong",bi===i&&bi!==c[4])});
+  if(i===c[4]){if(!S.quizDone[S.chapter]){S.quizDone[S.chapter]=true;S.chaptersDone++;
+    S.cash+=2000;toast("答啱！獎勵 $2,000");burst(player.x,player.y-60);sfx("win");queueSync()}
+   else toast("答啱！");
+   updateHud();setTimeout(function(){if(openId==="guild"){S.chapter=null;renderGuild()}},1100)}
+  else toast("唔啱，再諗吓")}
+ else if(act==="claim"){var q=quests.find(function(x){return x.id===el.dataset.id});
+  if(q&&q.check()&&!S.claimed[q.id]){S.claimed[q.id]=true;S.cash+=q.reward;
+   toast("任務完成："+q.name+" +"+fmtS(q.reward));burst(player.x,player.y-60);sfx("coin");queueSync();updateHud();renderGuild()}}
+ else if(act==="achengTalk"){S.affection++;S.talks++;closePanel();
+  var lines=["今日煲咗湯，飲完先走啦。","你認真學投資嘅樣，好吸引。","唔好成日望住股價，陪吓我行街啦。","賺錢唔係唯一，身體都要顧。"];
+  showDialogue("阿澄","「"+pick(lines)+"」");updateHud()}
+ else if(act==="achengRest"){S.affection++;closePanel();advanceMonth(true);
+  showDialogue("阿澄","「瞓醒啦？新一個月，慢慢嚟，唔好急。」")}
+ else if(act==="teleport"){var b=buildings.find(function(x){return x.id===el.dataset.id});
+  S.interior=null;player.x=b.doorX;player.y=b.plaza?b.y+170:b.doorY+44;acheng.x=player.x-46;acheng.y=player.y+8;trail.length=0;
+  player.target=null;closePanel();hideDialogue();sfx("door");
+  toast("到咗"+b.name+"門口")}
+});
+
+/* ---------- outfits / property / company ---------- */
+var outfits=[
+ {id:"green",name:"綠色冒險裝",cost:0,shirt:"#1d9e75",hat:"#0f6e52"},
+ {id:"suit",name:"藍色西裝",cost:5000,shirt:"#2b6cb0",hat:"#1a365d"},
+ {id:"sport",name:"紅色運動裝",cost:6000,shirt:"#e0524d",hat:"#c53030"},
+ {id:"date",name:"粉紅約會裝",cost:8000,shirt:"#d65f8e",hat:"#b83280"},
+ {id:"purple",name:"紫色潮流裝",cost:12000,shirt:"#805ad5",hat:"#553c9a"},
+ {id:"gold",name:"金色富豪裝",cost:30000,shirt:"#e9a13b",hat:"#b7791f"}
+];
+var achengOutfits=[
+ {id:"pink",name:"粉紅裙",cost:0,shirt:"#d65f8e"},
+ {id:"blue",name:"藍色連身裙",cost:5000,shirt:"#2e8fb8"},
+ {id:"purple",name:"紫色晚裝",cost:10000,shirt:"#805ad5"},
+ {id:"gold",name:"金色禮服",cost:25000,shirt:"#e9a13b"}
+];
+function outfitOf(id){return outfits.find(function(o){return o.id===id})||outfits[0]}
+function achengOutfitOf(id){return achengOutfits.find(function(o){return o.id===id})||achengOutfits[0]}
+var properties=[
+ {name:"小單位",cost:300000,desc:"月租約物業值0.4%，慢慢升值。"},
+ {name:"兩房單位",cost:600000,desc:"租金同升值都穩陣。"},
+ {name:"獨立屋",cost:1200000,desc:"小鎮人夢想，租金可觀。"},
+ {name:"海邊豪宅",cost:3000000,desc:"望海大屋，身份象徵。"}
+];
+var companyTiers=[
+ {name:"開公司（1級）",cost:200000,desc:"請2個員工，接第一批客。"},
+ {name:"擴充（2級）",cost:300000,desc:"加產品線，盈利機會大啲。"},
+ {name:"分店（3級）",cost:600000,desc:"開分店，規模效應。"},
+ {name:"集團（4級）",cost:1200000,desc:"小鎮知名企業。"}
+];
+/* ---------- audio & effects ---------- */
+var AC=null,bgmStep=0;
+function ensureAudio(){if(AC){if(AC.state==="suspended")AC.resume();return}
+ try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){AC=null}}
+function tone(freq,dur,type,vol,when){if(!AC||!S.musicOn)return;
+ var o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+(when||0);
+ o.type=type||"sine";o.frequency.value=freq;
+ g.gain.setValueAtTime(vol||.08,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+ o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+.02)}
+function sfx(kind){ensureAudio();if(!AC)return;
+ if(kind==="click")tone(660,.07,"triangle",.05);
+ else if(kind==="buy"){tone(523,.1,"triangle",.07);tone(784,.14,"triangle",.07,.08)}
+ else if(kind==="sell"){tone(784,.1,"triangle",.07);tone(523,.14,"triangle",.07,.08)}
+ else if(kind==="win")[523,659,784,1046].forEach(function(f,i){tone(f,.18,"triangle",.08,i*.1)});
+ else if(kind==="lose"){tone(330,.18,"sine",.07);tone(247,.24,"sine",.07,.14)}
+ else if(kind==="door"){tone(392,.12,"sine",.06);tone(587,.16,"sine",.06,.1)}
+ else if(kind==="coin"){tone(988,.08,"square",.035);tone(1319,.16,"square",.035,.07)}}
+var bgmPatterns={town:[523,587,659,784,659,587,523,440],broker:[440,523,587,659,587,523,440,392],
+ acheng:[392,440,523,587,523,440,392,330],arcade:[659,784,880,784,659,587,659,784],
+ cafe:[349,440,523,440,349,330,349,440],mall:[587,659,784,880,784,659,587,523]};
+setInterval(function(){if(!AC||!S.started||!S.musicOn)return;
+ var zone=S.interior||"town",pat=bgmPatterns[zone]||bgmPatterns.town;
+ tone(pat[bgmStep%pat.length],.42,"triangle",.028);
+ if(bgmStep%4===0)tone(pat[bgmStep%pat.length]/2,.8,"sine",.022);
+ bgmStep++},460);
+$("musicBtn").onclick=function(){ensureAudio();S.musicOn=!S.musicOn;
+ $("musicBtn").textContent=S.musicOn?"♪":"✕";toast(S.musicOn?"音樂開":"音樂關")};
+document.addEventListener("pointerdown",function(){ensureAudio()},{once:true});
+var floaters=[];
+function floatText(x,y,text,color){floaters.push({x:x,y:y,text:text,color:color||"#0f6e52",t:0})}
+/* ---------- Firebase（現有免費 project，匿名ID，唔用IP） ---------- */
+var db=null,fbLoading=false,anonId="anon_"+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+var pendingTrades=[],flushingTrades=false,lastSyncAt=0,syncTimer=null,lastSubmitAt=0;
+function pad2(n){return (n<10?"0":"")+n}
+function dateKeyOf(d){return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate())}
+function weekKeyOf(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+ x.setDate(x.getDate()-((x.getDay()+6)%7));return dateKeyOf(x)}
+function cleanRoomCode(x){return String(x||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8)}
+function displayName(){return (S.playerName||"").trim()||("小鎮玩家"+anonId.slice(-4).toUpperCase())}
+function boardName(){var n=displayName();return n.indexOf("小鎮·")===0?n:"小鎮·"+n}
+function nameKeyOf(n){return "n_"+encodeURIComponent(String(n||"").trim().toLowerCase()).replace(/%/g,"_").slice(0,100)}
+function loadFirebase(){if(db||fbLoading)return;fbLoading=true;
+ var base="https://www.gstatic.com/firebasejs/10.12.2/";
+ function load(src,cb){var sc=document.createElement("script");sc.src=base+src;
+  sc.onload=cb;sc.onerror=function(){fbLoading=false;S.boardStatus="暫時連唔到雲端，照玩，遲啲自動再試。"};document.head.appendChild(sc)}
+ load("firebase-app-compat.js",function(){load("firebase-auth-compat.js",function(){
+  load("firebase-firestore-compat.js",initFirebase)})})}
+function initFirebase(){try{
+  firebase.initializeApp({
+      apiKey:"AIzaSyD2GdNrEM9K9-dh-18ea_x2iYHzlbdHCcc",authDomain:"tradinggame-85150.firebaseapp.com",
+      projectId:"tradinggame-85150",storageBucket:"tradinggame-85150.firebasestorage.app",
+      messagingSenderId:"323119531078",appId:"1:323119531078:web:7d9777c028a624904db647"
+    });
+  db=firebase.firestore();
+  if(firebase.auth){firebase.auth().signInAnonymously().then(function(r){
+   if(r&&r.user&&r.user.uid)anonId=r.user.uid;syncProgress(true)}).catch(function(){})}
+ }catch(e){db=null;return}
+ S.boardStatus="雲端已連接，進度同交易會自動同步。";
+ flushTrades();syncProgress(true);
+ if(openId==="plaza")loadBoardRows();
+}
+function serverNow(){return firebase.firestore.FieldValue.serverTimestamp()}
+function progressData(){return {cash:Math.round(S.cash),goal:S.goal,month:S.month,bond:Math.round(S.bond),
+ monthly:S.monthly,monthlyFund:S.monthlyFund,trades:S.trades,talks:S.talks,chaptersDone:S.chaptersDone,
+ quizDone:S.quizDone,claimed:S.claimed,affection:S.affection,outfit:S.outfit,ownedOutfits:S.ownedOutfits,
+ achengOutfit:S.achengOutfit,ownedAcheng:S.ownedAcheng,property:Math.round(S.property),
+ propertyTier:S.propertyTier,companyValue:Math.round(S.companyValue),companyLv:S.companyLv,
+ companyInvested:S.companyInvested,friends:S.friends,miniWins:S.miniWins,roomCode:S.roomCode,
+ stocks:stocks.map(function(s){return {shares:s.shares,avg:s.avg,shortShares:s.shortShares,shortAvg:s.shortAvg}}),
+ funds:funds.map(function(f){return f.units}),orders:S.orders}}
+function applyProgress(d){if(!d)return false;
+ S.cash=+d.cash||S.cash;S.goal=+d.goal||S.goal;S.month=+d.month||S.month;S.bond=+d.bond||0;
+ S.monthly=+d.monthly||0;S.monthlyFund=+d.monthlyFund||0;S.trades=+d.trades||0;S.talks=+d.talks||0;
+ S.chaptersDone=+d.chaptersDone||0;S.quizDone=d.quizDone||{};S.claimed=d.claimed||{};
+ S.affection=+d.affection||0;S.outfit=d.outfit||"green";S.ownedOutfits=d.ownedOutfits||{green:true};
+ S.achengOutfit=d.achengOutfit||"pink";S.ownedAcheng=d.ownedAcheng||{pink:true};
+ S.property=+d.property||0;S.propertyTier=(d.propertyTier==null?-1:d.propertyTier);
+ S.companyValue=+d.companyValue||0;S.companyLv=+d.companyLv||0;S.companyInvested=+d.companyInvested||0;
+ S.friends=d.friends||{};S.miniWins=+d.miniWins||0;S.roomCode=cleanRoomCode(d.roomCode||"");
+ if(d.stocks)d.stocks.forEach(function(x,i){if(stocks[i]&&x){stocks[i].shares=+x.shares||0;stocks[i].avg=+x.avg||0;
+  stocks[i].shortShares=+x.shortShares||0;stocks[i].shortAvg=+x.shortAvg||0}});
+ if(d.funds)d.funds.forEach(function(u,i){if(funds[i])funds[i].units=+u||0});
+ S.orders=d.orders||{};updateHud();return true}
+function playerDoc(){var n=displayName();
+ return {name:n,elo:1000,rank:"小鎮居民",xp:Math.round(S.chaptersDone*100+S.miniWins*50),
+  lv:clamp(1+Math.floor(S.chaptersDone/3),1,99),
+  equip:{bow:!!S.ownedOutfits.date,cat:!!S.ownedOutfits.purple,suit:!!S.ownedOutfits.suit,
+   qipao:!!S.ownedAcheng.gold,crown:!!S.ownedOutfits.gold},
+  outfitNow:S.outfit==="suit"?"suit":S.outfit==="gold"?"party":S.outfit==="purple"?"cat":"default",
+  questClaimed:{buy:S.trades>0,sell:S.trades>2,guess:S.miniWins>0,days:S.month>1,
+   profitSell:netWorth()>100000,hold3:stocks.filter(function(x){return x.shares>0}).length>=3},
+  questDayKey:dateKeyOf(new Date()),roomCode:cleanRoomCode(S.roomCode),
+  lastSeenAt:serverNow(),updatedAt:serverNow()}}
+function syncProgress(force){if(!db){loadFirebase();return}
+ var now=Date.now();if(!force&&now-lastSyncAt<20000)return;lastSyncAt=now;
+ var id="town_"+(anonId.indexOf("anon_")===0?nameKeyOf(displayName()):anonId.slice(0,80));
+ var base=playerDoc(),full={};Object.keys(base).forEach(function(k){full[k]=base[k]});
+ full.townProgress=JSON.stringify(progressData()).slice(0,8000);
+ full.townEquity=Math.round(netWorth());full.townMonth=S.month;
+ try{db.collection("players").doc(id).set(full,{merge:true}).catch(function(){
+  db.collection("players").doc(id).set(base,{merge:true}).catch(function(){})})}catch(e){}}
+function queueSync(){clearTimeout(syncTimer);syncTimer=setTimeout(function(){syncProgress(false)},1500)}
+function loadProgress(){if(!db){loadFirebase();toast("連緊雲端，等等再撳載入");return}
+ var id="town_"+(anonId.indexOf("anon_")===0?nameKeyOf(displayName()):anonId.slice(0,80));
+ db.collection("players").doc(id).get().then(function(doc){
+  if(doc.exists&&doc.data().townProgress){applyProgress(JSON.parse(doc.data().townProgress));
+   toast("進度已載入，歡迎返嚟小鎮");sfx("win");if(openId==="plaza")renderPlaza()}
+  else toast("未搵到呢個名嘅小鎮進度，玩一陣會自動存");
+ }).catch(function(){toast("暫時載入唔到，唔影響你玩")})}
+function recordTrade(side,asset,amount,profit){
+ pendingTrades.push({side:side,assetName:asset&&asset.name?asset.name:String(asset||""),
+  assetId:asset&&asset.code?asset.code:"",assetType:asset&&asset.code?"stock":"fund",
+  amount:Math.abs(Math.round(amount||0)),price:asset&&asset.price?asset.price:0,
+  profit:profit==null?null:Math.round(profit)});
+ if(pendingTrades.length>60)pendingTrades.shift();
+ flushTrades();queueSync()}
+function flushTrades(){if(!db){loadFirebase();return}
+ if(flushingTrades||!pendingTrades.length)return;flushingTrades=true;
+ var r=pendingTrades[0],name=boardName();
+ var data={name:name.slice(0,16),nameKey:nameKeyOf(name),playerId:String(anonId).slice(0,80),
+  roomCode:cleanRoomCode(S.roomCode),weekKey:weekKeyOf(new Date()),side:r.side,
+  assetId:String(r.assetId).slice(0,12),assetName:String(r.assetName).slice(0,40),
+  assetType:r.assetType,amount:clamp(r.amount,0,10000000),
+  price:Math.round(clamp(r.price,0,1000000)*10000)/10000,
+  profit:r.profit==null?null:clamp(r.profit,-10000000,10000000),
+  contracts:0,strike:0,equityAfter:Math.round(clamp(netWorth(),-10000000,10000000)),
+  createdAt:serverNow()};
+ try{db.collection("trades").add(data).then(function(){pendingTrades.shift();
+   flushingTrades=false;flushTrades()}).catch(function(){flushingTrades=false})}
+ catch(e){flushingTrades=false}}
+function submitScore(){if(Date.now()-lastSubmitAt<15000){toast("上榜太密，等等先");return}
+ lastSubmitAt=Date.now();
+ if(!db){loadFirebase();toast("連緊雲端，連到再撳上榜");return}
+ var eq=Math.round(netWorth()),pnl=eq-100000;
+ var base={name:boardName().slice(0,16),equity:clamp(eq,0,10000000),pnl:clamp(pnl,-1000000,10000000),
+  pct:Math.round(clamp(pnl/1000,-100,1000)*10)/10,trades:clamp(S.trades,0,100000),
+  fees:clamp(Math.round(S.fees),0,1000000),maxDD:0,weekKey:weekKeyOf(new Date()),
+  roomCode:cleanRoomCode(S.roomCode),createdAt:serverNow()};
+ var full={};Object.keys(base).forEach(function(k){full[k]=base[k]});
+ full.elo=1000;full.rank="小鎮居民";full.lv=clamp(1+Math.floor(S.chaptersDone/3),1,99);
+ full.playerId=String(anonId).slice(0,80);full.game="town";
+ function ok(){toast("已上龍虎榜："+fmt(eq));sfx("win");loadBoardRows();syncProgress(true)}
+ try{db.collection("scores").add(full).then(ok).catch(function(){
+  db.collection("scores").add(base).then(ok).catch(function(){toast("今次上唔到榜，遲啲再試")})})}
+ catch(e){toast("今次上唔到榜，遲啲再試")}}
+function loadBoardRows(){if(!db){loadFirebase();S.boardStatus="載入緊龍虎榜…";return}
+ S.boardStatus="載入緊龍虎榜…";
+ db.collection("scores").limit(300).get().then(function(r){
+  var week=weekKeyOf(new Date()),rows=[];
+  r.docs.forEach(function(d){var x=d.data();
+   var isTown=x.game==="town"||String(x.name||"").indexOf("小鎮·")===0;
+   if(S.boardTab==="room"){if(!S.roomCode||x.roomCode!==S.roomCode)return}
+   else if(!isTown)return;
+   if(S.boardTab==="week"&&x.weekKey!==week)return;
+   rows.push({name:String(x.name||"玩家").replace("小鎮·",""),wealth:+x.equity||0,
+    pnl:+x.pnl||0,room:x.roomCode||""})});
+  /* 同名合併取最高 */
+  var best={};rows.forEach(function(x){if(!best[x.name]||x.wealth>best[x.name].wealth)best[x.name]=x});
+  S.boardRows=Object.keys(best).map(function(k){return best[k]})
+   .sort(function(a,b){return b.wealth-a.wealth}).slice(0,20);
+  S.boardStatus=S.boardTab==="week"?"今週榜（星期一重置）":S.boardTab==="room"?"朋友房榜":"永久榜";
+  if(openId==="plaza")renderPlaza();
+ }).catch(function(){S.boardStatus="龍虎榜暫時載入唔到，唔影響你玩。";
+  if(openId==="plaza")renderPlaza()})}
+function joinRoom(code,create){code=cleanRoomCode(code);
+ if(code.length<4){toast("房間碼要4至8個英文或數字");return}
+ S.roomCode=code;S.boardTab="room";queueSync();
+ if(db){try{var ref=db.collection("rooms").doc(code);
+  ref.get().then(function(doc){if(!doc.exists)
+   return ref.set({code:code,createdBy:displayName(),memberCount:1,totalGames:0,
+    createdAt:serverNow(),lastActiveAt:serverNow()});
+   return ref.set({memberCount:firebase.firestore.FieldValue.increment(1),
+    lastActiveAt:serverNow()},{merge:true})}).catch(function(){})}catch(e){}}
+ else loadFirebase();
+ toast((create?"開好房間 ":"入咗房間 ")+code);renderPlaza();loadBoardRows()}
+/* ---------- events & friends ---------- */
+var townEvents=[
+ ["市集大減價","小販話今日全部八折，你買唔買日用品？",[["買，慳返唔少",function(){S.cash+=800;toast("慳咗 $800")}],
+  ["唔買，留現金投資",function(){toast("現金為王")}]]],
+ ["朋友求救","阿明話佢全倉坐艇，問你意見。",[["教佢分散同止蝕",function(){S.friends["阿明"]=(S.friends["阿明"]||0)+2;S.cash+=1000;toast("阿明好感+2，謝禮 $1,000")}],
+  ["叫佢瞓醒先講",function(){toast("阿明：……")}]]],
+ ["公司派花紅","你以前做過嘅公司派花紅俾舊員工。",[["開心收下",function(){S.cash+=3000;sfx("coin");toast("花紅 +$3,000")}],
+  ["捐一半做善事",function(){S.cash+=1500;S.affection++;toast("阿澄覺得你好有愛心")}]]],
+ ["突發天氣","打風，市集要提早收檔。",[["幫手收檔",function(){S.cash+=1200;toast("人工 +$1,200")}],
+  ["返屋企休息",function(){S.affection++;toast("阿澄煲咗薑茶")}]]],
+ ["新店開張","咖啡店請你試新餐牌。",[["去試吓",function(){S.cash-=300;S.friends["小美"]=(S.friends["小美"]||0)+2;toast("小美好感+2")}],
+  ["下次先",function(){toast("小美：等你呀")}]]],
+ ["街坊講座","強哥喺廣場講價值投資。",[["坐低聽",function(){S.cash+=500;toast("學到嘢，仲有茶點 $500")}],
+  ["行過就算",function(){toast("錯過咗一課")}]]]
+];
+function fireEvent(){var e=pick(townEvents);S.eventsSeen++;
+ showChoices("🎲 "+e[0],e[1],e[2].map(function(c){return [c[0],function(){c[1]();updateHud();queueSync()}]}))}
+/* ---------- tutorial ---------- */
+var tutorialSteps=[
+ ["歡迎嚟股票小鎮","搖桿／撳地下／WASD 行動。阿澄會跟住你，唔使驚迷路。",null],
+ ["第一站：任務公會","唔識先上章節：18章由淺入深，答啱有獎金。", "guild"],
+ ["第二站：證券行","睇K線，用¼倉分段買。唔好全倉，留子彈。","broker"],
+ ["做空同止賺止蝕","證券行可以做空（睇跌賺錢），同 set 止賺止蝕自動走。","broker"],
+ ["銀行同基金","債券收息、月供平均成本、基金分散，係穩陣底倉。","bank"],
+ ["新聞社","消息影響股價，但唔好見消息先追。","news"],
+ ["買樓開公司","賺到錢可以去地產代理買樓收租，去創業中心開公司。","estate"],
+ ["朋友同小遊戲","咖啡店識朋友，遊戲中心玩問答、記憶、射門賺獎金。","arcade"],
+ ["龍虎榜","廣場入名、上榜、開朋友房、整分享圖。目標：資產翻倍再翻倍！","plaza"]
+];
+function startTutorial(){S.tutorialStep=0;showTutorialStep()}
+function showTutorialStep(){var i=S.tutorialStep;
+ if(i>=tutorialSteps.length){S.tutorialStep=-1;toast("教學完成，去探索小鎮啦");return}
+ var st=tutorialSteps[i];
+ if(st[2]){var b=buildings.find(function(x){return x.id===st[2]});
+  if(b){S.interior=null;player.x=b.doorX;player.y=b.plaza?b.y+170:b.doorY+44;player.target=null}}
+ showChoices("教學 "+(i+1)+"/"+tutorialSteps.length+"："+st[0],st[1],
+  [[i===tutorialSteps.length-1?"完成":"下一站",function(){S.tutorialStep++;showTutorialStep()}],
+   ["跳過教學",function(){S.tutorialStep=-1;toast("隨時喺公會再開教學")}]])}
+/* ---------- new & upgraded panels ---------- */
+function milestonesHtml(){
+ var ms=[[netWorth()>=200000,"資產達 $200,000"],[S.property>0,"買樓收租"],
+  [S.companyLv>0,"開自己公司"],[S.chaptersDone>=18,"學晒18章"],
+  [Object.keys(S.ownedOutfits).length>=3,"收藏3套衫"],[S.miniWins>=5,"小遊戲贏5次"],
+  [netWorth()>=1000000,"資產達 $1,000,000"]];
+ return '<div class="card"><h3>人生目標</h3>'+ms.map(function(m){
+  return '<div class="milestone"><span>'+(m[0]?"✅":"⬜")+'</span><span>'+m[1]+'</span></div>'}).join("")+'</div>'}
+function renderBroker(){
+ var st=stocks[S.selStock],ch=st.price/st.open-1,o=S.orders[S.selStock]||{};
+ var rows=stocks.map(function(s,i){var c=s.price/s.open-1;
+  return '<button class="stock-row'+(i===S.selStock?" on":"")+'" data-act="selStock" data-i="'+i+'">'+
+  '<span class="nm"><b>'+s.name+'</b><span>'+s.code+(s.shares>0?" · 持 "+s.shares+" 股":"")+(s.shortShares>0?" · 做空 "+s.shortShares+" 股":"")+'</span></span>'+
+  '<span class="price"><span data-sp="'+i+'">$'+s.price.toFixed(2)+'</span><small data-schg="'+i+'" class="'+(c>=0?"up":"down")+'">'+pct(c)+'</small></span></button>'}).join("");
+ var hold=(st.shares>0?"持有 "+st.shares+" 股 · 成本 $"+st.avg.toFixed(2)+" · 盈虧 "+fmtS(st.shares*(st.price-st.avg))+"<br>":"")+
+  (st.shortShares>0?"做空 "+st.shortShares+" 股 · 賣出價 $"+st.shortAvg.toFixed(2)+" · 盈虧 "+fmtS(st.shortShares*(st.shortAvg-st.price))+"<br>":"")+
+  (st.shares===0&&st.shortShares===0?"未持有呢隻股票<br>":"")+
+  "止賺："+(o.tp?"$"+o.tp.toFixed(2):"未set")+" · 止蝕："+(o.sl?"$"+o.sl.toFixed(2):"未set");
+ openPanel("broker","證券行","12隻股票 · 做空 · 止賺止蝕",
+  '<p class="lead">'+st.desc+' 綠K升、紅K跌。交易費0.1%。唔好全倉，分段買；做空係先賣後買，升市會蝕，細注。</p>'+statsHtml()+
+  '<canvas id="chart" width="640" height="380"></canvas>'+rows+
+  '<div class="card"><h3>'+st.name+' <span data-sp="'+S.selStock+'">$'+st.price.toFixed(2)+'</span> <span data-schg="'+S.selStock+'" class="'+(ch>=0?"up":"down")+'">'+pct(ch)+'</span></h3><p>'+hold+'</p>'+
+  '<div class="btn-row"><button class="btn" data-act="buyStock" data-f="0.25">買 ¼ 倉</button>'+
+  '<button class="btn" data-act="buyStock" data-f="0.5">買 ½ 倉</button>'+
+  '<button class="btn" data-act="buyStock" data-f="1">全倉買</button></div>'+
+  '<div class="btn-row"><button class="btn sell" data-act="sellStock" data-f="0.5">賣一半</button>'+
+  '<button class="btn sell" data-act="sellStock" data-f="1">全部賣出</button></div>'+
+  '<div class="btn-row"><button class="btn sell" data-act="shortStock" data-f="0.25">做空 ¼ 倉</button>'+
+  '<button class="btn ghost" data-act="coverShort">平倉（買返）</button></div>'+
+  '<div class="btn-row"><button class="btn gold" data-act="setOrder" data-t="tp">止賺 +10%</button>'+
+  '<button class="btn gold" data-act="setOrder" data-t="sl">止蝕 -7%</button>'+
+  '<button class="btn ghost" data-act="clearOrder">清走止賺止蝕</button></div></div>');
+}
+function renderMall(){
+ openPanel("mall","換裝店","你同阿澄嘅衫",
+  '<p class="lead">換套衫行小鎮，阿澄會跟住你。買咗嘅衫隨時換。</p>'+statsHtml()+
+  '<div class="card"><h3>你嘅衫</h3>'+outfits.map(function(o){
+   return '<div class="list-row"><span class="swatch" style="background:'+o.shirt+'"></span>'+
+   '<div class="grow"><b>'+o.name+'</b><small>'+(S.ownedOutfits[o.id]?"已擁有":fmt(o.cost))+'</small></div>'+
+   '<button class="btn'+(S.outfit===o.id?" ghost":"")+'" style="flex:none;padding:10px 16px" data-act="outfit" data-id="'+o.id+'">'+
+   (S.outfit===o.id?"著緊":S.ownedOutfits[o.id]?"換上":"買")+'</button></div>'}).join("")+'</div>'+
+  '<div class="card"><h3>阿澄嘅裙</h3>'+achengOutfits.map(function(o){
+   return '<div class="list-row"><span class="swatch" style="background:'+o.shirt+'"></span>'+
+   '<div class="grow"><b>'+o.name+'</b><small>'+(S.ownedAcheng[o.id]?"已擁有":fmt(o.cost))+'</small></div>'+
+   '<button class="btn'+(S.achengOutfit===o.id?" ghost":"")+'" style="flex:none;padding:10px 16px" data-act="achengOutfit" data-id="'+o.id+'">'+
+   (S.achengOutfit===o.id?"著緊":S.ownedAcheng[o.id]?"換上":"買")+'</button></div>'}).join("")+'</div>');
+}
+function renderEstate(){
+ openPanel("estate","地產代理","買樓 · 收租",
+  '<p class="lead">買樓每月收租（約物業值0.4%），樓價慢慢升。賣出收返95%。唔好借到盡，留現金。</p>'+statsHtml()+
+  (S.property>0?'<div class="card"><h3>你間'+properties[S.propertyTier].name+'</h3><p>現值 '+fmt(S.property)+
+   ' · 每月租金約 '+fmtS(S.property*.004)+'</p><div class="btn-row">'+
+   '<button class="btn sell" data-act="sellProperty">賣樓（收95%）</button></div></div>':"")+
+  properties.map(function(pr,i){
+   return '<div class="card"><h3>'+pr.name+' · '+fmt(pr.cost)+'</h3><p>'+pr.desc+
+   ' 每月租金約 '+fmtS(pr.cost*.004)+'。</p><div class="btn-row">'+
+   '<button class="btn" data-act="buyProperty" data-i="'+i+'" '+(S.propertyTier>=i?"disabled":"")+'>'+
+   (S.propertyTier===i?"已擁有":S.propertyTier>i?"已升級":"買入／升級")+'</button></div></div>'}).join("")+milestonesHtml());
+}
+function renderCompany(){
+ var next=companyTiers[S.companyLv];
+ openPanel("company","創業中心","開公司 · 做老闆",
+  '<p class="lead">開公司每月有盈利或虧損，級數越高機會越大，但唔保證賺。現金流最重要。</p>'+statsHtml()+
+  '<div class="card"><h3>'+(S.companyLv>0?"你間公司 "+S.companyLv+" 級":"未開公司")+'</h3><p>'+
+  (S.companyLv>0?"公司估值 "+fmt(S.companyValue)+" · 已投入 "+fmt(S.companyInvested)+"。每月結算一次。":
+   "第一步：用 $200,000 開公司。")+'</p>'+
+  (next?'<div class="btn-row"><button class="btn gold" data-act="upgradeCompany">'+next.name+' · '+fmt(next.cost)+'</button></div><p>'+next.desc+'</p>'
+       :'<p>已經係集團級，勁！</p>')+'</div>'+milestonesHtml());
+}
+function friendRows(){
+ return npcs.filter(function(n){return n.name!=="阿澄"}).map(function(n){
+  var h=S.friends[n.name]||0;
+  return '<div class="list-row"><div class="grow"><b>'+n.name+'</b> <small style="display:inline">'+n.role+'</small>'+
+  '<small>好感 '+'❤'.repeat(Math.min(5,h))+(h===0?"未熟":" ("+h+")")+'</small></div>'+
+  '<button class="btn ghost" style="flex:none;padding:9px 13px" data-act="friendChat" data-name="'+n.name+'">傾偈</button>'+
+  '<button class="btn" style="flex:none;padding:9px 13px" data-act="friendGift" data-name="'+n.name+'">送禮 $500</button></div>'}).join("")}
+function renderCafe(){
+ openPanel("cafe","朋友咖啡店","朋友 · 事件",
+  '<p class="lead">同街坊做朋友，傾偈送禮加好感。朋友有時會俾貼士同謝禮。</p>'+statsHtml()+
+  '<div class="btn-row" style="margin-bottom:12px"><button class="btn gold" data-act="triggerEvent">睇吓今日有咩事發生</button></div>'+
+  '<div class="card"><h3>朋友</h3>'+friendRows()+'</div>');
+}
+function renderPark(){
+ openPanel("park","朋友公園","朋友互動",
+  '<p class="lead">公園入面慢慢行，同朋友傾偈。阿澄'+(S.achengFollow?"跟緊你":"喺屋企等你")+'。</p>'+
+  '<div class="card"><h3>朋友</h3>'+friendRows()+'</div>'+
+  '<div class="btn-row"><button class="btn gold" data-act="triggerEvent">隨機事件</button>'+
+  '<button class="btn" data-act="toggleFollow">'+(S.achengFollow?"叫阿澄返屋企休息":"叫阿澄跟住我")+'</button></div>');
+}
+function renderSchool(){S.guildTab="chapter";renderGuild()}
+function renderMarket(){renderCafe()}
+function renderBeach(){renderAcheng()}
+function rsiOf(st){var h=st.hist.slice(-15);if(h.length<3)return 50;
+ var g=0,l=0;for(var i=1;i<h.length;i++){var d=h[i].c-h[i-1].c;if(d>0)g+=d;else l-=d}
+ return l===0?100:Math.round(100-100/(1+g/l))}
+function renderLab(){
+ openPanel("lab","數據研究所","分析 · 止賺止蝕",
+  '<p class="lead">RSI高過70偏熱，低過30偏冷，唔係買賣訊號，係提醒你冷靜。止賺止蝕喺證券行 set。</p>'+
+  stocks.map(function(st,i){var r=rsiOf(st),o=S.orders[i]||{};
+   return '<div class="list-row"><div class="grow"><b>'+st.name+'</b><small>RSI '+r+
+   (r>70?" · 偏熱":r<30?" · 偏冷":" · 正常")+
+   (st.shares>0?" · 持 "+st.shares+" 股":"")+(st.shortShares>0?" · 做空 "+st.shortShares+" 股":"")+
+   (o.tp?" · 止賺 $"+o.tp.toFixed(2):"")+(o.sl?" · 止蝕 $"+o.sl.toFixed(2):"")+'</small></div>'+
+   '<b data-sp="'+i+'">$'+st.price.toFixed(2)+'</b></div>'}).join(""));
+}
+function renderArcade(){
+ var tabs='<div class="tabs">'+[["quiz","問答"],["memory","記憶"],["sport","射門"]].map(function(t){
+  return '<button class="tab'+(S.miniTab===t[0]?" on":"")+'" data-act="miniTab" data-t="'+t[0]+'">'+t[1]+'</button>'}).join("")+'</div>';
+ var body="";
+ if(S.miniTab==="quiz"){
+  if(!S.miniQuiz){var ci=Math.floor(Math.random()*chapters.length);S.miniQuiz={ci:ci,done:false}}
+  var c=chapters[S.miniQuiz.ci];
+  body='<div class="card"><h3>'+c[2]+'</h3><p>答啱獎 $800（每月一次）</p></div><div id="miniQuizBox">'+
+   c[3].map(function(o,i){return '<button class="quiz-opt" data-act="miniQuiz" data-i="'+i+'">'+o+'</button>'}).join("")+'</div>'+
+   '<div class="btn-row"><button class="btn ghost" data-act="miniQuizNext">下一題</button></div>';
+ }else if(S.miniTab==="memory"){
+  if(!S.mem)newMemory();
+  body='<p class="lead">翻開兩張相同就配對成功。全部配對獎 $1,500（每月一次）。已配對 '+S.mem.matched+'/6，翻咗 '+S.mem.moves+' 次。</p>'+
+   '<div class="mem-grid">'+S.mem.cards.map(function(card,i){
+    var open=card.open||card.done;
+    return '<button class="mem-card'+(card.done?" done":open?" open":"")+'" data-act="memFlip" data-i="'+i+'">'+(open?card.sym:"?")+'</button>'}).join("")+'</div>'+
+   '<div class="btn-row"><button class="btn ghost" data-act="memRestart">重新洗牌</button></div>';
+ }else{
+  body='<div class="card"><h3>射門挑戰</h3><p>指針去到綠色中間嗰陣撳射門。入球獎 $1,000（每月一次）。</p>'+
+   '<div class="timing"><i id="sportPtr"></i></div>'+
+   '<div class="btn-row"><button class="btn gold" data-act="sportShoot">射門！</button></div>'+
+   '<p id="sportMsg"></p></div>';
+ }
+ openPanel("arcade","遊戲中心","小遊戲贏獎金",tabs+body);
+ if(S.miniTab==="sport")startSport();
+}
+function newMemory(){var syms=["股","債","基","息","樓","企"],cards=[];
+ syms.concat(syms).forEach(function(x){cards.push({sym:x,open:false,done:false})});
+ for(var i=cards.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));
+  var t=cards[i];cards[i]=cards[j];cards[j]=t}
+ S.mem={cards:cards,first:-1,matched:0,moves:0,lock:false}}
+var sportTimer=null,sportPos=0,sportDir=1;
+function startSport(){clearInterval(sportTimer);sportPos=0;sportDir=1;
+ sportTimer=setInterval(function(){var el=$("sportPtr");
+  if(!el||openId!=="arcade"){clearInterval(sportTimer);return}
+  sportPos+=sportDir*2.4;if(sportPos>=98){sportPos=98;sportDir=-1}
+  if(sportPos<=0){sportPos=0;sportDir=1}
+  el.style.left=sportPos+"%"},30)}
+function renderAcheng(){
+ var nw=netWorth(),pl=nw-100000;
+ var comment=pl>=20000?"賺咗咁多！記住唔好貪心，分散啲啊。":
+  pl>=0?"有進步喎，慢慢嚟，唔好心急。":
+  pl>=-15000?"暫時蝕少少唔緊要，檢討吓邊度估錯。":"蝕得有啲多……係咪倉位太重？去公會上吓堂先啦。";
+ openPanel("acheng","阿澄屋企","休息 · 聽佢講",
+  '<div class="card"><h3>阿澄 ❤×'+S.affection+' · '+(S.achengFollow?"跟緊你行":"喺屋企")+'</h3><p>「'+comment+'」</p>'+
+  '<p>你而家資產 '+fmt(nw)+'，比起步 '+(pl>=0?"+":"")+fmtS(pl)+'。</p>'+
+  '<div class="btn-row"><button class="btn gold" data-act="achengTalk">同佢傾偈</button>'+
+  '<button class="btn" data-act="achengRest">休息到下個月</button></div>'+
+  '<div class="btn-row"><button class="btn ghost" data-act="toggleFollow">'+(S.achengFollow?"叫佢返屋企休息":"叫佢跟住我")+'</button>'+
+  '<button class="btn ghost" data-act="gotoMall">同佢去換裝</button></div>'+
+  '<p>休息會跳去下個月：收租、收息、扣月供、公司結算。</p></div>'+statsHtml()+milestonesHtml());
+}
+function renderGuild(){
+ var tabs='<div class="tabs">'+[["quest","任務"],["chapter","章節 "+S.chaptersDone+"/18"],["exam","測驗"],["tutorial","教學"]].map(function(t){
+  return '<button class="tab'+(S.guildTab===t[0]?" on":"")+'" data-act="guildTab" data-t="'+t[0]+'">'+t[1]+'</button>'}).join("")+'</div>';
+ var body="";
+ if(S.guildTab==="quest"){
+  body=quests.map(function(q){var done=q.check(),claimed=S.claimed[q.id];
+   return '<div class="list-row"><div class="grow"><b>'+q.name+'</b><small>'+q.desc+' · 獎勵 '+fmtS(q.reward)+'</small></div>'+
+   (claimed?'<span class="badge done">已領取</span>':
+    done?'<button class="btn gold" style="flex:none;padding:10px 16px" data-act="claim" data-id="'+q.id+'">領獎</button>':
+    '<span class="badge">進行中</span>')+'</div>'}).join("");
+ }else if(S.guildTab==="tutorial"){
+  body='<div class="card"><h3>新手教學</h3><p>跟住阿澄行一轉小鎮：公會、證券行、銀行、新聞、買樓開公司、朋友小遊戲、龍虎榜。</p>'+
+   '<div class="btn-row"><button class="btn gold" data-act="startTutorial">開始教學</button></div></div>'+milestonesHtml();
+ }else if(S.guildTab==="exam"){
+  if(!S.exam)body='<div class="card"><h3>金融測驗</h3><p>隨機5題，答啱3題或以上獎 $3,000。溫咗章節先嚟考啦。</p>'+
+   '<div class="btn-row"><button class="btn gold" data-act="examStart">開始測驗</button></div></div>';
+  else if(S.exam.idx>=S.exam.qs.length)body='<div class="card"><h3>測驗完成</h3><p>答啱 '+S.exam.score+'/5。</p>'+
+   '<div class="btn-row"><button class="btn gold" data-act="examStart">再考一次</button></div></div>';
+  else{var c2=chapters[S.exam.qs[S.exam.idx]];
+   body='<p class="lead">第 '+(S.exam.idx+1)+'/5 題 · 已答啱 '+S.exam.score+' 題</p>'+
+   '<div class="card"><h3>'+c2[2]+'</h3></div><div id="examBox">'+
+   c2[3].map(function(o,i){return '<button class="quiz-opt" data-act="examAns" data-i="'+i+'">'+o+'</button>'}).join("")+'</div>'}
+ }else if(S.chapter!==null){
+  var c=chapters[S.chapter],done=S.quizDone[S.chapter];
+  body='<button class="chip" data-act="chapterBack">← 返回章節列表</button>'+
+   '<div class="card" style="margin-top:12px"><h3>第'+(S.chapter+1)+'章：'+c[0]+'</h3><p>'+c[1]+'</p></div>'+
+   '<h3 style="margin:14px 0 10px">'+c[2]+'</h3><div id="quizBox">'+
+   c[3].map(function(o,i){return '<button class="quiz-opt" data-act="quiz" data-i="'+i+'">'+o+'</button>'}).join("")+'</div>'+
+   (done?'<p class="lead">呢章已完成，獎勵已攞。</p>':'<p class="lead">答啱獎勵 $2,000，解鎖下一章。</p>');
+ }else{
+  body=chapters.map(function(c,i){var done=S.quizDone[i],unlocked=i===0||S.quizDone[i-1];
+   return '<div class="list-row"><span class="rank-num">'+(i+1)+'</span>'+
+   '<div class="grow"><b>'+c[0]+'</b><small>'+(done?"已完成":unlocked?"可以開始":"完成上一章解鎖")+'</small></div>'+
+   (unlocked?'<button class="btn'+(done?" ghost":"")+'" style="flex:none;padding:10px 16px" data-act="chapter" data-i="'+i+'">'+(done?"重溫":"開始")+'</button>'
+             :'<span class="badge lock">未解鎖</span>')+'</div>'}).join("");
+ }
+ openPanel("guild","任務公會","任務 · 章節 · 測驗 · 教學",tabs+body);
+}
+function renderPlaza(){
+ var localRows=board.map(function(b){return {name:b.name,wealth:b.wealth,me:false}});
+ localRows.push({name:displayName(),wealth:netWorth(),me:true});
+ localRows.sort(function(a,b){return b.wealth-a.wealth});
+ var tabs='<div class="tabs">'+[["week","每週榜"],["all","永久榜"],["room","朋友房"],["local","小鎮居民"]].map(function(t){
+  return '<button class="tab'+(S.boardTab===t[0]?" on":"")+'" data-act="boardTab" data-t="'+t[0]+'">'+t[1]+'</button>'}).join("")+'</div>';
+ var rowsHtml="";
+ if(S.boardTab==="local"){
+  rowsHtml=localRows.map(function(r,i){return '<div class="list-row"><span class="rank-num'+(r.me?" me":"")+'">'+(i+1)+'</span>'+
+   '<div class="grow"><b>'+esc(r.name)+(r.me?"（你）":"")+'</b></div><b>'+fmt(r.wealth)+'</b></div>'}).join("");
+ }else if(S.boardTab==="room"&&!S.roomCode){
+  rowsHtml='<p class="lead">開一間房，俾個碼朋友入嚟鬥；或者入朋友俾你嘅碼。</p>';
+ }else if(!S.boardRows){
+  rowsHtml='<p class="lead">'+(S.boardStatus||"載入緊龍虎榜…")+'</p>';
+ }else if(S.boardRows.length===0){
+  rowsHtml='<p class="lead">未有人上榜，你做第一個啦。撳「上榜」就得。</p>';
+ }else{
+  rowsHtml=S.boardRows.map(function(r,i){var me=r.name===displayName();
+   return '<div class="list-row"><span class="rank-num'+(me?" me":"")+'">'+(i+1)+'</span>'+
+   '<div class="grow"><b>'+esc(r.name)+(me?"（你）":"")+'</b><small>盈虧 '+fmtS(r.pnl)+'</small></div><b>'+fmt(r.wealth)+'</b></div>'}).join("");
+ }
+ openPanel("plaza","龍虎榜廣場","每週榜 · 朋友房 · 分享圖",
+  '<p class="lead">入個名，進度同交易會自動同步雲端（匿名ID，唔用IP）。同名可以喺另一部機載入返進度。</p>'+
+  '<input type="text" id="playerNameInput" maxlength="12" placeholder="你個名（例如：阿Ban）" value="'+esc(S.playerName||"")+'">'+
+  '<div class="btn-row" style="margin:0 0 12px"><button class="btn" data-act="saveName">儲存個名</button>'+
+  '<button class="btn ghost" data-act="loadProgress">載入進度</button>'+
+  '<button class="btn gold" data-act="submitScore">上榜</button></div>'+
+  tabs+'<p class="lead">'+esc(S.boardStatus||"")+'</p>'+rowsHtml+
+  '<div class="card" style="margin-top:12px"><h3>朋友房'+(S.roomCode?"："+esc(S.roomCode):"")+'</h3>'+
+  '<input type="text" id="roomInput" maxlength="8" placeholder="房間碼（4至8個英文數字）" value="'+esc(S.roomCode)+'">'+
+  '<div class="btn-row"><button class="btn" data-act="createRoom">開房</button>'+
+  '<button class="btn ghost" data-act="joinRoom">入房</button>'+
+  (S.roomCode?'<button class="btn ghost" data-act="copyRoom">複製碼</button><button class="btn sell" data-act="leaveRoom">離房</button>':"")+
+  '</div><p>開房後俾個碼朋友，佢入同一間房，上榜就會喺房間榜見到大家。</p></div>'+
+  '<div class="card"><h3>分享圖</h3><p>整一張成績圖，下載俾朋友睇。</p>'+
+  '<div class="btn-row"><button class="btn gold" data-act="shareImage">整分享圖</button></div>'+
+  '<div id="shareBox"></div></div>'+milestonesHtml());
+ if(S.boardTab!=="local"&&!S.boardRows)loadBoardRows();
+}
+function makeShareImage(){
+ var c=document.createElement("canvas");c.width=900;c.height=1200;
+ var x=c.getContext("2d");
+ var g=x.createLinearGradient(0,0,0,1200);g.addColorStop(0,"#123f35");g.addColorStop(1,"#1d9e75");
+ x.fillStyle=g;x.fillRect(0,0,900,1200);
+ x.fillStyle="#ffd166";x.beginPath();x.arc(450,300,150,0,7);x.fill();
+ x.fillStyle="#fff6e8";x.beginPath();x.arc(450,330,105,0,7);x.fill();
+ x.fillStyle="#d65f8e";x.beginPath();x.arc(450,430,80,0,7);x.fill();
+ x.fillStyle="#3a2314";x.beginPath();x.arc(450,285,108,Math.PI,0);x.fill();
+ x.fillStyle="#26221f";x.beginPath();x.arc(415,335,9,0,7);x.arc(485,335,9,0,7);x.fill();
+ x.strokeStyle="#26221f";x.lineWidth=7;x.beginPath();x.arc(450,360,34,.15*Math.PI,.85*Math.PI);x.stroke();
+ x.textAlign="center";x.fillStyle="#fff";
+ x.font="800 72px sans-serif";x.fillText("股票小鎮",450,620);
+ x.font="700 44px sans-serif";x.fillText(displayName(),450,700);
+ x.font="800 84px sans-serif";x.fillStyle="#ffd166";x.fillText(fmt(netWorth()),450,820);
+ var pl=netWorth()-100000;
+ x.font="700 42px sans-serif";x.fillStyle=pl>=0?"#a7f3d0":"#fecaca";
+ x.fillText("盈虧 "+(pl>=0?"+":"")+fmtS(pl)+" · 第"+S.month+"月",450,900);
+ x.fillStyle="#fff";x.font="36px sans-serif";
+ x.fillText("章節 "+S.chaptersDone+"/18"+(S.property>0?" · 有樓":"")+(S.companyLv>0?" · 做老闆":"")+
+  (S.roomCode?" · 房間 "+S.roomCode:""),450,975);
+ x.font="32px sans-serif";x.globalAlpha=.85;
+ x.fillText("目標 "+fmt(S.goal)+"，翻倍再翻倍",450,1050);
+ x.fillText("模擬投資遊戲，唔係投資建議",450,1120);
+ var url=c.toDataURL("image/png");
+ $("shareBox").innerHTML='<img class="share-img" alt="股票小鎮成績分享圖" src="'+url+'">'+
+  '<div class="btn-row"><a class="btn gold" style="text-align:center;text-decoration:none;line-height:44px" download="股票小鎮成績.png" href="'+url+'">下載分享圖</a></div>';
+ sfx("win");burst(player.x,player.y-70);
+}
+renderers.mall=renderMall;renderers.estate=renderEstate;renderers.company=renderCompany;
+renderers.arcade=renderArcade;renderers.cafe=renderCafe;renderers.park=renderPark;
+renderers.school=renderSchool;renderers.market=renderMarket;renderers.beach=renderBeach;
+renderers.lab=renderLab;
+/* ---------- new actions ---------- */
+document.addEventListener("click",function(e){
+ var el=e.target.closest("[data-act]");if(!el)return;
+ var act=el.dataset.act,i=+el.dataset.i;
+ if(act==="shortStock"){var st=stocks[S.selStock];
+  var amt=Math.min(S.cash,netWorth())*parseFloat(el.dataset.f);
+  var sh=Math.floor(amt/st.price);
+  if(sh<=0){toast("現金／資產唔夠做空");return}
+  var proceeds=sh*st.price,fee=proceeds*.001;S.fees+=fee;
+  st.shortAvg=(st.shortAvg*st.shortShares+st.price*sh)/(st.shortShares+sh);
+  st.shortShares+=sh;S.cash+=proceeds-fee;S.trades++;
+  recordTrade("short",st,proceeds,null);
+  toast("做空 "+st.name+" "+sh+" 股，跌先賺");sfx("sell");updateHud();renderBroker()}
+ else if(act==="coverShort"){if(stocks[S.selStock].shortShares<=0){toast("未有做空倉");return}
+  coverShort(S.selStock,false);renderBroker()}
+ else if(act==="setOrder"){var st2=stocks[S.selStock];
+  if(!S.orders[S.selStock])S.orders[S.selStock]={tp:0,sl:0};
+  var isShort=st2.shortShares>0&&st2.shares===0;
+  if(el.dataset.t==="tp")S.orders[S.selStock].tp=st2.price*(isShort?.90:1.10);
+  else S.orders[S.selStock].sl=st2.price*(isShort?1.07:.93);
+  toast((el.dataset.t==="tp"?"止賺":"止蝕")+" set 好，觸發自動走");sfx("click");queueSync();renderBroker()}
+ else if(act==="clearOrder"){S.orders[S.selStock]={tp:0,sl:0};toast("止賺止蝕已清走");queueSync();renderBroker()}
+ else if(act==="outfit"){var o=outfitOf(el.dataset.id);
+  if(!S.ownedOutfits[o.id]){if(S.cash<o.cost){toast("現金唔夠買衫");return}
+   S.cash-=o.cost;S.ownedOutfits[o.id]=true;toast("買咗"+o.name);sfx("coin")}
+  S.outfit=o.id;burst(player.x,player.y-70);updateHud();queueSync();renderMall()}
+ else if(act==="achengOutfit"){var o2=achengOutfitOf(el.dataset.id);
+  if(!S.ownedAcheng[o2.id]){if(S.cash<o2.cost){toast("現金唔夠");return}
+   S.cash-=o2.cost;S.ownedAcheng[o2.id]=true;S.affection++;toast("阿澄好開心 ❤+1");sfx("coin")}
+  S.achengOutfit=o2.id;updateHud();queueSync();renderMall()}
+ else if(act==="buyProperty"){var pr=properties[i];
+  var diff=pr.cost-(S.property>0?S.property*.95:0);
+  if(S.cash<diff){toast("現金唔夠，要 "+fmt(diff)+"（資產要再儲吓）");return}
+  S.cash-=diff;S.property=pr.cost;S.propertyTier=i;
+  recordTrade("buy",{name:pr.name},pr.cost,null);
+  toast("買入"+pr.name+"，每月收租");sfx("win");burst(player.x,player.y-70);
+  updateHud();queueSync();renderEstate()}
+ else if(act==="sellProperty"){var v=S.property*.95;S.cash+=v;
+  recordTrade("sell",{name:properties[S.propertyTier].name},v,null);
+  S.property=0;S.propertyTier=-1;toast("賣樓收 "+fmt(v));sfx("sell");updateHud();queueSync();renderEstate()}
+ else if(act==="upgradeCompany"){var t=companyTiers[S.companyLv];if(!t)return;
+  if(S.cash<t.cost){toast("現金唔夠，要 "+fmt(t.cost));return}
+  S.cash-=t.cost;S.companyInvested+=t.cost;S.companyLv++;
+  S.companyValue=(S.companyValue||0)+t.cost*.9;
+  recordTrade("buy",{name:"公司"+S.companyLv+"級"},t.cost,null);
+  toast(S.companyLv===1?"公司開張啦，做老闆！":"公司升級到 "+S.companyLv+" 級");
+  sfx("win");burst(player.x,player.y-70);updateHud();queueSync();renderCompany()}
+ else if(act==="friendChat"){var n=npcs.find(function(x){return x.name===el.dataset.name});
+  S.talks++;closePanel();showDialogue(n.name+" · "+n.role,"「"+pick(n.lines)+"」");updateHud()}
+ else if(act==="friendGift"){if(S.cash<500){toast("現金唔夠送禮");return}
+  S.cash-=500;var nm=el.dataset.name;S.friends[nm]=(S.friends[nm]||0)+1;
+  toast(nm+" 好感+1");sfx("coin");updateHud();queueSync();
+  if(openId==="cafe")renderCafe();else if(openId==="park")renderPark()}
+ else if(act==="triggerEvent"){closePanel();fireEvent()}
+ else if(act==="toggleFollow"){S.achengFollow=!S.achengFollow;
+  toast(S.achengFollow?"阿澄跟住你行":"阿澄返屋企休息");
+  if(S.achengFollow){acheng.x=player.x-44;acheng.y=player.y+10;trail.length=0}
+  sfx("click");queueSync();closePanel()}
+ else if(act==="gotoMall"){closePanel();var b=buildings.find(function(x){return x.id==="mall"});
+  player.x=b.doorX;player.y=b.doorY+44;S.interior=null;toast("到換裝店門口，入去換衫")}
+ else if(act==="miniTab"){S.miniTab=el.dataset.t;renderArcade()}
+ else if(act==="miniQuiz"){var c=chapters[S.miniQuiz.ci],box=$("miniQuizBox");
+  box.querySelectorAll(".quiz-opt").forEach(function(b,bi){
+   b.classList.toggle("right",bi===c[4]);b.classList.toggle("wrong",bi===i&&bi!==c[4])});
+  if(i===c[4]&&!S.miniQuiz.done){S.miniQuiz.done=true;S.miniWins++;
+   if(S.quizRewardMonth!==S.month){S.quizRewardMonth=S.month;S.cash+=800;toast("答啱！獎 $800")}
+   else toast("答啱！今個月獎金已攞");
+   sfx("win");updateHud();queueSync()}
+  else if(i!==c[4]){toast("唔啱，再諗吓");sfx("lose")}}
+ else if(act==="miniQuizNext"){S.miniQuiz=null;renderArcade()}
+ else if(act==="memRestart"){newMemory();renderArcade()}
+ else if(act==="memFlip"){var m=S.mem;if(!m||m.lock)return;var card=m.cards[i];
+  if(card.open||card.done)return;card.open=true;sfx("click");
+  if(m.first<0){m.first=i;renderArcade();return}
+  m.moves++;var first=m.cards[m.first];
+  if(first.sym===card.sym){first.done=card.done=true;m.matched++;m.first=-1;sfx("coin");
+   if(m.matched>=6){S.miniWins++;
+    if(S.memRewardMonth!==S.month){S.memRewardMonth=S.month;S.cash+=1500;toast("全部配對！獎 $1,500")}
+    else toast("全部配對！今個月獎金已攞");
+    sfx("win");burst(player.x,player.y-70);updateHud();queueSync()}
+   renderArcade()}
+  else{m.lock=true;renderArcade();
+   setTimeout(function(){first.open=false;card.open=false;m.first=-1;m.lock=false;
+    if(openId==="arcade")renderArcade()},650)}}
+ else if(act==="sportShoot"){var msg=$("sportMsg");
+  if(sportPos>=44&&sportPos<=56){S.miniWins++;
+   if(S.sportRewardMonth!==S.month){S.sportRewardMonth=S.month;S.cash+=1000;
+    if(msg)msg.textContent="入球！獎 $1,000 ⚽"}
+   else if(msg)msg.textContent="入球！今個月獎金已攞 ⚽";
+   sfx("win");burst(player.x,player.y-70);updateHud();queueSync()}
+  else{if(msg)msg.textContent=sportPos<44?"射偏左，再試！":"射偏右，再試！";sfx("lose")}}
+ else if(act==="examStart"){var qs=[];while(qs.length<5){var q=Math.floor(Math.random()*chapters.length);
+   if(qs.indexOf(q)<0)qs.push(q)}
+  S.exam={qs:qs,idx:0,score:0};renderGuild()}
+ else if(act==="examAns"){var c2=chapters[S.exam.qs[S.exam.idx]],box2=$("examBox");
+  box2.querySelectorAll(".quiz-opt").forEach(function(b,bi){
+   b.classList.toggle("right",bi===c2[4]);b.classList.toggle("wrong",bi===i&&bi!==c2[4])});
+  if(i===c2[4]){S.exam.score++;sfx("coin")}else sfx("lose");
+  setTimeout(function(){S.exam.idx++;
+   if(S.exam.idx>=5&&S.exam.score>=3){S.cash+=3000;toast("測驗合格！獎 $3,000");sfx("win");updateHud();queueSync()}
+   if(openId==="guild")renderGuild()},800)}
+ else if(act==="startTutorial"){closePanel();startTutorial()}
+ else if(act==="boardTab"){S.boardTab=el.dataset.t;S.boardRows=null;renderPlaza();
+  if(S.boardTab!=="local")loadBoardRows()}
+ else if(act==="saveName"){var v=$("playerNameInput").value.trim().replace(/[<>"']/g,"").slice(0,12);
+  if(!v){toast("入個名先");return}S.playerName=v;toast("你好，"+v);
+  syncProgress(true);renderPlaza()}
+ else if(act==="loadProgress"){var v2=$("playerNameInput").value.trim().slice(0,12);
+  if(v2)S.playerName=v2;loadProgress()}
+ else if(act==="submitScore"){var v3=$("playerNameInput")?$("playerNameInput").value.trim().slice(0,12):"";
+  if(v3)S.playerName=v3;submitScore()}
+ else if(act==="createRoom"){var code=cleanRoomCode($("roomInput").value);
+  if(code.length<4){var chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789";code="";
+   for(var k=0;k<6;k++)code+=chars[Math.floor(Math.random()*chars.length)]}
+  joinRoom(code,true)}
+ else if(act==="joinRoom"){joinRoom($("roomInput").value,false)}
+ else if(act==="leaveRoom"){S.roomCode="";S.boardTab="week";S.boardRows=null;
+  toast("已離開朋友房");queueSync();renderPlaza();loadBoardRows()}
+ else if(act==="copyRoom"){var done=function(){toast("房間碼已複製："+S.roomCode)};
+  if(navigator.clipboard&&navigator.clipboard.writeText)
+   navigator.clipboard.writeText(S.roomCode).then(done).catch(function(){toast("房間碼："+S.roomCode)});
+  else toast("房間碼："+S.roomCode)}
+ else if(act==="shareImage"){makeShareImage()}
+});
+
+/* ---------- particles ---------- */
+var particles=[];
+function burst(x,y){for(var i=0;i<46;i++)particles.push({x:x,y:y,
+ vx:rand(-190,190),vy:rand(-260,-40),life:rand(.7,1.4),t:0,
+ c:pick(["#ffd166","#2ee6a8","#ff8fab","#7cc7ff","#ffffff"])})}
+/* ---------- canvas world ---------- */
+var cv=$("game"),ctx=cv.getContext("2d"),VW=0,VH=0,DPR=1;
+function resize(){DPR=Math.min(2,window.devicePixelRatio||1);
+ VW=window.innerWidth;VH=window.innerHeight;
+ cv.width=VW*DPR;cv.height=VH*DPR}
+window.addEventListener("resize",resize);resize();
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);
+ ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+ ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function drawBuilding(b,camX,camY,near){
+ var x=b.x-camX,y=b.y-camY;
+ if(x+b.w<-80||y+b.h<-120||x>VW+80||y>VH+80)return;
+ if(b.plaza){
+  /* plaza floor */
+  ctx.fillStyle="#e8dcc0";rr(x,y,b.w,b.h,26);ctx.fill();
+  ctx.strokeStyle="#cbb98f";ctx.lineWidth=3;rr(x+10,y+10,b.w-20,b.h-20,20);ctx.stroke();
+  /* fountain */
+  var fx=x+b.w/2,fy=y+b.h/2+26;
+  ctx.fillStyle="#b8c9c2";ctx.beginPath();ctx.ellipse(fx,fy,74,34,0,0,7);ctx.fill();
+  ctx.fillStyle="#57b8d8";ctx.beginPath();ctx.ellipse(fx,fy-4,62,27,0,0,7);ctx.fill();
+  ctx.fillStyle="#dfe9e4";ctx.fillRect(fx-7,fy-52,14,50);
+  ctx.fillStyle="#8fd4ee";ctx.beginPath();ctx.ellipse(fx,fy-54,26,11,0,0,7);ctx.fill();
+  /* board */
+  var bx=x+b.w/2-86,by=y+16;
+  ctx.fillStyle="#7a4a21";ctx.fillRect(bx+14,by+64,10,34);ctx.fillRect(bx+148,by+64,10,34);
+  ctx.fillStyle="#123f35";rr(bx,by,172,72,10);ctx.fill();
+  ctx.strokeStyle="#e9a13b";ctx.lineWidth=3;rr(bx,by,172,72,10);ctx.stroke();
+  ctx.fillStyle="#ffd166";ctx.font="800 25px sans-serif";ctx.textAlign="center";
+  ctx.fillText("龍 虎 榜",bx+86,by+34);
+  ctx.fillStyle="#fff";ctx.font="15px sans-serif";ctx.fillText("資產排名 · 行近睇",bx+86,by+58);
+  ctx.textAlign="left";return;
+ }
+ /* shadow */
+ ctx.fillStyle="rgba(30,70,40,.25)";
+ ctx.beginPath();ctx.ellipse(x+b.w/2,y+b.h+14,b.w*.56,20,0,0,7);ctx.fill();
+ var wallY=y+(b.tower?64:52),wallH=b.h-(b.tower?64:52);
+ ctx.fillStyle=b.wall;rr(x+8,wallY,b.w-16,wallH,10);ctx.fill();
+ ctx.strokeStyle="rgba(90,70,40,.35)";ctx.lineWidth=2;rr(x+8,wallY,b.w-16,wallH,10);ctx.stroke();
+ /* roof */
+ ctx.fillStyle=b.roof;ctx.beginPath();
+ if(b.tower){ctx.moveTo(x-4,wallY+8);ctx.lineTo(x+b.w/2,y-34);ctx.lineTo(x+b.w+4,wallY+8)}
+ else{ctx.moveTo(x-10,wallY+10);ctx.lineTo(x+26,y);ctx.lineTo(x+b.w-26,y);ctx.lineTo(x+b.w+10,wallY+10)}
+ ctx.closePath();ctx.fill();
+ ctx.fillStyle="rgba(255,255,255,.22)";
+ ctx.beginPath();ctx.moveTo(x+26,y);ctx.lineTo(x+b.w-26,y);ctx.lineTo(x+b.w-40,y+16);ctx.lineTo(x+40,y+16);ctx.closePath();ctx.fill();
+ if(b.tower){ctx.fillStyle="#e9a13b";ctx.beginPath();ctx.arc(x+b.w/2,y-40,9,0,7);ctx.fill();
+  ctx.fillRect(x+b.w/2-2,y-40,4,14)}
+ /* windows */
+ ctx.fillStyle="#bfe6f2";
+ var wy=wallY+34;
+ [-0.32,-0.13,0.13,0.32].forEach(function(off){
+  var wx=x+b.w/2+off*b.w-17;rr(wx,wy,34,40,6);ctx.fill();
+  ctx.strokeStyle="rgba(90,70,40,.4)";ctx.stroke();
+  ctx.beginPath();ctx.moveTo(wx+17,wy);ctx.lineTo(wx+17,wy+40);ctx.stroke()});
+ if(b.tower){rr(x+b.w/2-17,wy+62,34,40,16);ctx.fill();ctx.stroke()}
+ /* door */
+ var dx=x+b.w/2-24,dy=y+b.h-66;
+ ctx.fillStyle=near?"#e9a13b":"#7a4a21";rr(dx,dy,48,66,20);ctx.fill();
+ ctx.fillStyle="#ffd166";ctx.beginPath();ctx.arc(dx+37,dy+36,4,0,7);ctx.fill();
+ if(near){ctx.strokeStyle="rgba(255,209,102,.9)";ctx.lineWidth=3;
+  ctx.beginPath();ctx.ellipse(x+b.w/2,y+b.h+16,44,13,0,0,7);ctx.stroke()}
+ /* awning + flowers */
+ for(var aw=0;aw<6;aw++){ctx.fillStyle=aw%2?"#ffffff":b.roof;
+  ctx.beginPath();ctx.moveTo(dx-14+aw*13,dy-16);ctx.lineTo(dx-1+aw*13,dy-16);
+  ctx.lineTo(dx+3+aw*13,dy-2);ctx.lineTo(dx-10+aw*13,dy-2);ctx.closePath();ctx.fill()}
+ ctx.fillStyle="#7a4a21";rr(x+22,y+b.h-24,52,14,5);ctx.fill();rr(x+b.w-74,y+b.h-24,52,14,5);ctx.fill();
+ ["#ff8fab","#ffd166","#ffffff"].forEach(function(fc,fi){
+  ctx.fillStyle=fc;ctx.beginPath();ctx.arc(x+34+fi*16,y+b.h-26,6,0,7);
+  ctx.arc(x+b.w-62+fi*16,y+b.h-26,6,0,7);ctx.fill()});
+ /* sign */
+ var label=b.name,sw=Math.max(96,label.length*27+34),sx=x+b.w/2-sw/2,sy=wallY-4;
+ ctx.fillStyle="#123f35";rr(sx,sy,sw,38,11);ctx.fill();
+ ctx.strokeStyle="#ffd166";ctx.lineWidth=2;rr(sx,sy,sw,38,11);ctx.stroke();
+ ctx.fillStyle="#fff";ctx.font="800 21px sans-serif";ctx.textAlign="center";
+ ctx.fillText(label,x+b.w/2,sy+26);ctx.textAlign="left";
+}
+function drawChar(c,camX,camY,isPlayer){
+ var x=c.x-camX,y=c.y-camY,bob=c.moving?Math.abs(Math.sin(c.phase))*4:0;
+ ctx.fillStyle="rgba(30,70,40,.3)";
+ ctx.beginPath();ctx.ellipse(x,y+4,17,6,0,0,7);ctx.fill();
+ var legSwing=c.moving?Math.sin(c.phase)*7:0;
+ /* legs */
+ ctx.fillStyle="#33415c";
+ rr(x-11+legSwing*.4,y-16-bob*.3,9,16,4);ctx.fill();
+ rr(x+2-legSwing*.4,y-16-bob*.3,9,16,4);ctx.fill();
+ /* body */
+ var shirtCol=isPlayer?outfitOf(S.outfit).shirt:(c.isAcheng?achengOutfitOf(S.achengOutfit).shirt:c.shirt);
+ ctx.fillStyle=shirtCol;
+ rr(x-16,y-44-bob,32,32,12);ctx.fill();
+ /* arms */
+ ctx.fillStyle=shirtCol;
+ rr(x-22,y-42-bob+legSwing*.5,9,24,4);ctx.fill();
+ rr(x+13,y-42-bob-legSwing*.5,9,24,4);ctx.fill();
+ /* head (chibi big) */
+ var hy=y-66-bob;
+ ctx.fillStyle=isPlayer?"#ffd9b3":c.skin;
+ ctx.beginPath();ctx.arc(x,hy,21,0,7);ctx.fill();
+ /* hair */
+ ctx.fillStyle=isPlayer?"#2b2118":c.hair;
+ ctx.beginPath();ctx.arc(x,hy-5,21,Math.PI*1.02,Math.PI*1.98);ctx.fill();
+ ctx.fillRect(x-21,hy-9,42,7);
+ var style=isPlayer?0:c.hairStyle;
+ if(style===1){ctx.beginPath();ctx.arc(x-20,hy+8,8,0,7);ctx.arc(x+20,hy+8,8,0,7);ctx.fill();
+  rr(x-27,hy-2,11,30,5);ctx.fill();rr(x+16,hy-2,11,30,5);ctx.fill()}
+ if(style===2){ctx.beginPath();ctx.arc(x,hy-24,8,0,7);ctx.fill()}
+ /* face */
+ var ex=c.dir*3;
+ ctx.fillStyle="#26221f";
+ ctx.beginPath();ctx.arc(x-7+ex,hy+3,2.6,0,7);ctx.arc(x+7+ex,hy+3,2.6,0,7);ctx.fill();
+ ctx.strokeStyle="#26221f";ctx.lineWidth=2;
+ ctx.beginPath();ctx.arc(x+ex,hy+8,5,0.15*Math.PI,0.85*Math.PI);ctx.stroke();
+ ctx.fillStyle="rgba(255,140,160,.55)";
+ ctx.beginPath();ctx.arc(x-13+ex,hy+9,4.5,0,7);ctx.arc(x+13+ex,hy+9,4.5,0,7);ctx.fill();
+ if(isPlayer){var hat=outfitOf(S.outfit).hat;ctx.fillStyle=hat;
+  ctx.beginPath();ctx.arc(x,hy-12,22,Math.PI,0);ctx.fill();
+  rr(x+(c.dir>0?8:-30),hy-15,24,6,3);ctx.fill();
+  if(S.outfit==="gold"){ctx.fillStyle="#ffd166";
+   ctx.beginPath();ctx.moveTo(x-14,hy-30);ctx.lineTo(x-7,hy-44);ctx.lineTo(x,hy-32);
+   ctx.lineTo(x+7,hy-44);ctx.lineTo(x+14,hy-30);ctx.closePath();ctx.fill()}}
+ if(c.isAcheng){ctx.fillStyle="#ffd166";ctx.beginPath();ctx.arc(x+16,hy-20,6,0,7);ctx.fill()}
+}
+/* ---------- interior ---------- */
+var clerkInfo={broker:["經紀阿強","#0f6e52"],bank:["銀行職員","#2b6cb0"],fund:["基金顧問","#805ad5"],
+ options:["期權專家","#b7791f"],news:["主編阿達","#c53030"],guild:["公會接待員","#975a16"],
+ acheng:["阿澄","#d65f8e"],mall:["造型師","#d65f8e"],estate:["地產經紀","#2f855a"],
+ company:["創業導師","#2b6cb0"],arcade:["遊戲店員","#e0524d"],cafe:["小美","#975a16"],
+ school:["投資老師","#4c51bf"],market:["市集檔主","#dd8a2e"],beach:["阿澄","#2e8fb8"],
+ lab:["數據分析員","#553c9a"]};
+function drawInterior(){
+ var b=buildings.find(function(x){return x.id===S.interior})||buildings[0];
+ /* wall */
+ ctx.fillStyle=b.wall;ctx.fillRect(0,0,VW,VH);
+ ctx.fillStyle=b.roof;ctx.fillRect(0,0,VW,118);
+ ctx.fillStyle="rgba(255,255,255,.25)";ctx.fillRect(0,108,VW,10);
+ /* windows */
+ for(var wi=0;wi<3;wi++){var wx=VW*(.18+wi*.32)-52;
+  ctx.fillStyle="#bfe6f2";rr(wx,26,104,72,14);ctx.fill();
+  ctx.strokeStyle="rgba(255,255,255,.8)";ctx.lineWidth=4;rr(wx,26,104,72,14);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(wx+52,26);ctx.lineTo(wx+52,98);ctx.stroke()}
+ /* floor planks */
+ ctx.fillStyle="#d9b380";ctx.fillRect(0,118,VW,VH-118);
+ ctx.strokeStyle="rgba(150,105,55,.35)";ctx.lineWidth=2;
+ for(var fy=150;fy<VH;fy+=42){ctx.beginPath();ctx.moveTo(0,fy);ctx.lineTo(VW,fy);ctx.stroke()}
+ for(var fx=40;fx<VW;fx+=110){ctx.beginPath();ctx.moveTo(fx,118);ctx.lineTo(fx-30,VH);ctx.stroke()}
+ /* rug */
+ ctx.fillStyle=b.roof;ctx.globalAlpha=.28;
+ ctx.beginPath();ctx.ellipse(VW/2,VH*.62,Math.min(240,VW*.36),64,0,0,7);ctx.fill();
+ ctx.globalAlpha=1;
+ /* shelves / props */
+ var propCols=["#e0524d","#ffd166","#2ee6a8","#7cc7ff","#c3a6ff","#ff8fab"];
+ [12,VW-76].forEach(function(sx){
+  ctx.fillStyle="#7a4a21";rr(sx,150,64,190,10);ctx.fill();
+  for(var sh=0;sh<3;sh++){ctx.fillStyle="#9c6a35";ctx.fillRect(sx+6,196+sh*56,52,8);
+   for(var bk=0;bk<4;bk++){ctx.fillStyle=propCols[(sh*4+bk)%6];
+    rr(sx+8+bk*14,166+sh*56,10,30,3);ctx.fill()}}});
+ /* plants */
+ [36,VW-36].forEach(function(px){
+  ctx.fillStyle="#b85c38";ctx.beginPath();ctx.moveTo(px-18,VH-92);ctx.lineTo(px+18,VH-92);
+  ctx.lineTo(px+12,VH-52);ctx.lineTo(px-12,VH-52);ctx.closePath();ctx.fill();
+  ctx.fillStyle="#2f9e5f";
+  ctx.beginPath();ctx.arc(px,VH-118,26,0,7);ctx.arc(px-20,VH-100,18,0,7);
+  ctx.arc(px+20,VH-100,18,0,7);ctx.fill()});
+ /* sign */
+ ctx.font="800 26px sans-serif";ctx.textAlign="center";
+ var tw=ctx.measureText(b.name).width+56;
+ ctx.fillStyle="#123f35";rr(VW/2-tw/2,126,tw,44,13);ctx.fill();
+ ctx.strokeStyle="#ffd166";ctx.lineWidth=3;rr(VW/2-tw/2,126,tw,44,13);ctx.stroke();
+ ctx.fillStyle="#fff";ctx.fillText(b.name,VW/2,157);
+ ctx.font="600 14px sans-serif";ctx.fillStyle="rgba(255,255,255,.92)";
+ ctx.fillText(b.tag,VW/2,188);ctx.textAlign="left";
+ /* clerk behind counter */
+ var ci=clerkInfo[b.id]||["店員","#0f6e52"];
+ var clerk={x:VW/2,y:236,dir:1,moving:false,phase:0,skin:"#ffd9b3",hair:"#2b2118",
+  shirt:ci[1],hairStyle:b.id==="acheng"||b.id==="beach"||b.id==="cafe"?1:0,
+  isAcheng:b.id==="acheng"||b.id==="beach"};
+ if(!(clerk.isAcheng&&S.achengFollow))drawChar(clerk,0,0,false);
+ /* counter */
+ ctx.fillStyle="#8a5a2b";rr(VW/2-150,222,300,52,12);ctx.fill();
+ ctx.fillStyle="#a9743f";rr(VW/2-158,214,316,20,9);ctx.fill();
+ ctx.fillStyle="#ffd166";ctx.font="800 17px sans-serif";ctx.textAlign="center";
+ ctx.fillText("櫃 檯 · 行近撳掣",VW/2,254);ctx.textAlign="left";
+ /* exit door */
+ ctx.fillStyle="#7a4a21";rr(VW/2-42,VH-58,84,58,16);ctx.fill();
+ ctx.fillStyle="#ffd166";ctx.beginPath();ctx.arc(VW/2+28,VH-30,5,0,7);ctx.fill();
+ ctx.font="800 15px sans-serif";ctx.textAlign="center";ctx.fillStyle="#fff";
+ ctx.fillText("離開",VW/2,VH-24);ctx.textAlign="left";
+ /* characters sorted */
+ var chars=[];
+ if(S.achengFollow)chars.push({c:acheng,y:acheng.y});
+ chars.push({c:player,y:player.y,p:true});
+ chars.sort(function(a,b2){return a.y-b2.y});
+ chars.forEach(function(e){drawChar(e.c,0,0,!!e.p);
+  if(!e.p){ctx.font="700 13px sans-serif";ctx.textAlign="center";
+   ctx.fillStyle="rgba(18,63,53,.82)";rr(e.c.x-26,e.c.y-108,52,21,10);ctx.fill();
+   ctx.fillStyle="#fff";ctx.fillText("阿澄",e.c.x,e.c.y-93);ctx.textAlign="left"}});
+ particles.forEach(function(p){ctx.fillStyle=p.c;ctx.globalAlpha=1-p.t/p.life;
+  ctx.fillRect(p.x-3,p.y-3,6,6);ctx.globalAlpha=1});
+ drawFloaters(0,0);
+}
+function drawFloaters(camX,camY){
+ floaters.forEach(function(f){ctx.globalAlpha=1-f.t/1.6;
+  ctx.font="800 19px sans-serif";ctx.textAlign="center";
+  ctx.fillStyle="#fff";ctx.fillText(f.text,f.x-camX+1,f.y-camY-f.t*44+1);
+  ctx.fillStyle=f.color;ctx.fillText(f.text,f.x-camX,f.y-camY-f.t*44);
+  ctx.globalAlpha=1;ctx.textAlign="left"})}
+function drawWorld(){
+ ctx.setTransform(DPR,0,0,DPR,0,0);
+ if(S.interior){drawInterior();return {camX:0,camY:0}}
+ var camX=clamp(player.x-VW/2,0,Math.max(0,WORLD.w-VW));
+ var camY=clamp(player.y-VH/2,0,Math.max(0,WORLD.h-VH));
+ if(WORLD.w<VW)camX=(WORLD.w-VW)/2;
+ if(WORLD.h<VH)camY=(WORLD.h-VH)/2;
+ /* grass checker */
+ ctx.fillStyle="#7fbf6d";ctx.fillRect(0,0,VW,VH);
+ var tile=64,x0=Math.floor(camX/tile)*tile,y0=Math.floor(camY/tile)*tile;
+ ctx.fillStyle="#76b564";
+ for(var gx=x0;gx<camX+VW+tile;gx+=tile)for(var gy=y0;gy<camY+VH+tile;gy+=tile)
+  if(((gx+gy)/tile)%2===0)ctx.fillRect(gx-camX,gy-camY,tile,tile);
+ /* pond */
+ ctx.fillStyle="#57b8d8";rr(pond.x-camX,pond.y-camY,pond.w,pond.h,44);ctx.fill();
+ ctx.fillStyle="rgba(255,255,255,.5)";
+ ctx.beginPath();ctx.ellipse(pond.x+52-camX,pond.y+42-camY,30,9,-.3,0,7);ctx.fill();
+ ctx.beginPath();ctx.ellipse(pond.x+118-camX,pond.y+88-camY,24,7,-.3,0,7);ctx.fill();
+ /* paths */
+ paths.forEach(function(p){ctx.fillStyle="#e6d3a3";rr(p.x-camX,p.y-camY,p.w,p.h,18);ctx.fill();
+  ctx.strokeStyle="rgba(180,150,90,.5)";ctx.lineWidth=2;rr(p.x-camX,p.y-camY,p.w,p.h,18);ctx.stroke()});
+ /* sea + sand at south */
+ ctx.fillStyle="#f2dfae";ctx.fillRect(0,1760-camY,VW,60);
+ ctx.fillStyle="#57b8d8";ctx.fillRect(0,1816-camY,VW,WORLD.h-1816);
+ ctx.fillStyle="rgba(255,255,255,.55)";
+ for(var wv=0;wv<8;wv++)ctx.fillRect(((wv*340+((Date.now()/40)%340))-camX)%(VW+200)-100,1846+wv*8-camY,90,5);
+ lamps.forEach(function(l){var x=l.x-camX,y=l.y-camY;
+  if(x<-30||y<-70||x>VW+30||y>VH+30)return;
+  ctx.fillStyle="#33524a";ctx.fillRect(x-3,y-52,6,52);
+  ctx.fillStyle="#ffd166";ctx.beginPath();ctx.arc(x,y-60,10,0,7);ctx.fill();
+  ctx.fillStyle="rgba(255,209,102,.28)";ctx.beginPath();ctx.arc(x,y-60,22,0,7);ctx.fill()});
+ benches.forEach(function(bn){var x=bn.x-camX,y=bn.y-camY;
+  if(x<-60||y<-40||x>VW+60||y>VH+40)return;
+  ctx.fillStyle="#8a5a2b";rr(x-34,y-12,68,12,5);ctx.fill();rr(x-34,y+4,68,10,5);ctx.fill();
+  ctx.fillRect(x-28,y+14,8,14);ctx.fillRect(x+20,y+14,8,14)});
+ [["新區 · 換裝買樓創業",2140,96],["南區 · 學校市集海邊研究所",1240,1380]].forEach(function(lb){
+  ctx.font="800 20px sans-serif";ctx.textAlign="center";
+  var w=ctx.measureText(lb[0]).width+36;
+  ctx.fillStyle="rgba(18,63,53,.78)";rr(lb[1]-camX-w/2,lb[2]-camY,w,34,17);ctx.fill();
+  ctx.fillStyle="#fff";ctx.fillText(lb[0],lb[1]-camX,lb[2]-camY+23);ctx.textAlign="left"});
+ flowers.forEach(function(f){var x=f.x-camX,y=f.y-camY;
+  if(x<-10||y<-10||x>VW+10||y>VH+10)return;
+  ctx.fillStyle=f.c;ctx.beginPath();ctx.arc(x,y,3.4,0,7);ctx.fill()});
+ /* sorted entities */
+ var near=nearestInteract();
+ var ents=[];
+ buildings.forEach(function(b){ents.push({y:b.y+b.h,b:b})});
+ trees.forEach(function(t){ents.push({y:t.y+16,t:t})});
+ npcs.forEach(function(n){if(S.achengFollow&&n.name==="阿澄")return;ents.push({y:n.y,n:n})});
+ if(S.achengFollow)ents.push({y:acheng.y,n:acheng});
+ ents.push({y:player.y,p:true});
+ ents.sort(function(a,b){return a.y-b.y});
+ ents.forEach(function(e){
+  if(e.b)drawBuilding(e.b,camX,camY,near&&near.kind==="building"&&near.b===e.b);
+  else if(e.t){var x=e.t.x-camX,y=e.t.y-camY;
+   if(x<-70||y<-90||x>VW+70||y>VH+70)return;
+   ctx.fillStyle="#7a4a21";ctx.fillRect(x-5,y-6,10,24);
+   ctx.fillStyle=e.t.hue;
+   ctx.beginPath();ctx.arc(x,y-26,e.t.r,0,7);ctx.fill();
+   ctx.beginPath();ctx.arc(x-e.t.r*.55,y-12,e.t.r*.62,0,7);ctx.fill();
+   ctx.beginPath();ctx.arc(x+e.t.r*.55,y-12,e.t.r*.62,0,7);ctx.fill();
+   ctx.fillStyle="rgba(255,255,255,.18)";
+   ctx.beginPath();ctx.arc(x-8,y-36,e.t.r*.42,0,7);ctx.fill()}
+  else if(e.n){drawChar(e.n,camX,camY,false);
+   var nx=e.n.x-camX,ny=e.n.y-camY;
+   ctx.font="700 13px sans-serif";ctx.textAlign="center";
+   var w=ctx.measureText(e.n.name).width+16;
+   ctx.fillStyle="rgba(18,63,53,.82)";rr(nx-w/2,ny-108,w,21,10);ctx.fill();
+   ctx.fillStyle="#fff";ctx.fillText(e.n.name,nx,ny-93);ctx.textAlign="left";
+   if(near&&near.kind==="npc"&&near.n===e.n){
+    ctx.fillStyle="#ffd166";ctx.beginPath();ctx.arc(nx+26,ny-96,11,0,7);ctx.fill();
+    ctx.fillStyle="#3a2403";ctx.font="800 14px sans-serif";ctx.textAlign="center";
+    ctx.fillText("!",nx+26,ny-91);ctx.textAlign="left"}}
+  else drawChar(player,camX,camY,true);
+ });
+ /* particles */
+ particles.forEach(function(p){ctx.fillStyle=p.c;ctx.globalAlpha=1-p.t/p.life;
+  ctx.fillRect(p.x-camX-3,p.y-camY-3,6,6);ctx.globalAlpha=1});
+ drawFloaters(camX,camY);
+ /* edge vignette */
+ var grad=ctx.createRadialGradient(VW/2,VH/2,Math.min(VW,VH)*.55,VW/2,VH/2,Math.max(VW,VH)*.75);
+ grad.addColorStop(0,"rgba(0,0,0,0)");grad.addColorStop(1,"rgba(10,50,35,.18)");
+ ctx.fillStyle=grad;ctx.fillRect(0,0,VW,VH);
+ return {camX:camX,camY:camY};
+}
+/* ---------- movement ---------- */
+function blocked(x,y){
+ if(S.interior){
+  if(x<46||x>VW-46||y<196||y>VH-58)return true;
+  if(x>VW/2-150&&x<VW/2+150&&y<238)return true;
+  return false}
+ if(x<36||y<50||x>WORLD.w-36||y>WORLD.h-24)return true;
+ for(var i=0;i<buildings.length;i++){var b=buildings[i];if(b.plaza)continue;
+  if(x>b.x-6&&x<b.x+b.w+6&&y>b.y+34&&y<b.y+b.h+8)return true}
+ /* fountain */
+ var plaza=buildings[7],fx=plaza.x+plaza.w/2,fy=plaza.y+plaza.h/2+26;
+ if(Math.hypot(x-fx,(y-fy)*1.8)<72)return true;
+ if(x>pond.x-8&&x<pond.x+pond.w+8&&y>pond.y+6&&y<pond.y+pond.h+10)return true;
+ for(var j=0;j<trees.length;j++){var t=trees[j];
+  if(Math.hypot(x-t.x,y-(t.y+14))<20)return true}
+ return false;
+}
+function tryMove(c,dx,dy){
+ if(!blocked(c.x+dx,c.y))c.x+=dx;
+ if(!blocked(c.x,c.y+dy))c.y+=dy;
+}
+var joyVec={x:0,y:0},keys={};
+window.addEventListener("keydown",function(e){keys[e.key.toLowerCase()]=true;
+ if(["arrowup","arrowdown","arrowleft","arrowright"," "].indexOf(e.key.toLowerCase())>=0)e.preventDefault();
+ if((e.key.toLowerCase()==="e"||e.key===" ")&&S.started&&!openId)doInteract()});
+window.addEventListener("keyup",function(e){keys[e.key.toLowerCase()]=false});
+/* joystick */
+var joyEl=$("joy"),knob=$("joyKnob"),joyId=null;
+function joySet(e){var r=joyEl.getBoundingClientRect();
+ var dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+ var d=Math.hypot(dx,dy),max=r.width/2-8;
+ if(d>max){dx*=max/d;dy*=max/d}
+ knob.style.transform="translate(calc(-50% + "+dx+"px),calc(-50% + "+dy+"px))";
+ var mag=Math.min(1,d/max);
+ joyVec.x=d>6?dx/max*mag*1.6:0;joyVec.y=d>6?dy/max*mag*1.6:0;
+ var m=Math.hypot(joyVec.x,joyVec.y);if(m>1){joyVec.x/=m;joyVec.y/=m}}
+joyEl.addEventListener("pointerdown",function(e){joyId=e.pointerId;
+ joyEl.setPointerCapture(joyId);joySet(e);player.target=null});
+joyEl.addEventListener("pointermove",function(e){if(e.pointerId===joyId)joySet(e)});
+function joyEnd(e){if(e.pointerId!==joyId)return;joyId=null;joyVec.x=0;joyVec.y=0;
+ knob.style.transform="translate(-50%,-50%)"}
+joyEl.addEventListener("pointerup",joyEnd);
+joyEl.addEventListener("pointercancel",joyEnd);
+/* tap to walk */
+var lastCam={camX:0,camY:0};
+cv.addEventListener("pointerdown",function(e){
+ if(!S.started||openId)return;
+ if(S.interior&&e.clientY<330){player.target={x:VW/2,y:330};S.pendingCounter=true;return}
+ if(S.interior&&e.clientY>VH-90&&Math.abs(e.clientX-VW/2)<70){
+  player.target={x:VW/2,y:VH-96};S.pendingExit=true;return}
+ player.target={x:e.clientX+lastCam.camX,y:e.clientY+lastCam.camY};
+});
+/* interact */
+function nearestInteract(){
+ if(S.interior){
+  var dc=Math.hypot(player.x-VW/2,player.y-248);
+  var de=Math.hypot(player.x-VW/2,player.y-(VH-62));
+  if(de<82)return {kind:"exit"};
+  if(dc<105)return {kind:"counter",b:buildings.find(function(x){return x.id===S.interior})};
+  return null}
+ var best=null,bd=1e9;
+ buildings.forEach(function(b){
+  var d=Math.hypot(player.x-b.doorX,player.y-(b.plaza?b.y+110:b.doorY));
+  var range=b.plaza?130:86;
+  if(d<range&&d<bd){bd=d;best={kind:"building",b:b}}});
+ npcs.forEach(function(n){if(S.achengFollow&&n.name==="阿澄")return;
+  var d=Math.hypot(player.x-n.x,player.y-n.y);
+  if(d<74&&d<bd){bd=d;best={kind:"npc",n:n}}});
+ return best;
+}
+var lineIdx={};
+function doInteract(){
+ var near=nearestInteract();if(!near)return;
+ if(near.kind==="exit"){leaveInterior();return}
+ if(near.kind==="counter"){sfx("click");renderers[near.b.id]();return}
+ if(near.kind==="building"){enterBuilding(near.b.id);return}
+ var n=near.n;S.talks++;n.wait=4;n.dir=player.x>=n.x?1:-1;
+ var idx=lineIdx[n.name]||0;lineIdx[n.name]=idx+1;
+ var first=n.lines[idx%n.lines.length];
+ showDialogue(n.name+" · "+n.role,"「"+first+"」",function(){
+  var idx2=lineIdx[n.name]||0;lineIdx[n.name]=idx2+1;
+  showDialogue(n.name+" · "+n.role,"「"+n.lines[idx2%n.lines.length]+"」",null)});
+ updateHud();
+}
+$("interact").onclick=doInteract;
+function updateInteractBtn(){
+ var btn=$("interact");
+ if(!S.started||openId||dlg){btn.style.display="none";return}
+ var near=nearestInteract();
+ if(!near){btn.style.display="none";return}
+ btn.style.display="block";
+ btn.textContent=near.kind==="exit"?"離開":near.kind==="counter"?"去櫃檯 · "+near.b.name:
+  near.kind==="building"?"入"+near.b.name:"同"+near.n.name+"傾偈";
+}
+/* NPC wander */
+function updateNpc(n,dt){
+ if(dlg&&dlg.name.indexOf(n.name)===0){n.moving=false;return}
+ if(n.wait>0){n.wait-=dt;n.moving=false;return}
+ var dx=n.tx-n.x,dy=n.ty-n.y,d=Math.hypot(dx,dy);
+ if(d<10){n.wait=rand(1.5,4.5);n.moving=false;
+  for(var tries=0;tries<12;tries++){
+   var nx=clamp(n.x+rand(-330,330),70,WORLD.w-70),
+       ny=clamp(n.y+rand(-240,240),110,WORLD.h-60);
+   if(!blocked(nx,ny)){n.tx=nx;n.ty=ny;break}}
+  return}
+ var sp=62*dt;n.moving=true;n.phase+=dt*9;
+ n.dir=dx>=0?1:-1;
+ var ox=n.x,oy=n.y;tryMove(n,dx/d*sp,dy/d*sp);
+ if(Math.hypot(n.x-ox,n.y-oy)<sp*.25){n.wait=.4;n.tx=n.x;n.ty=n.y}
+}
+/* main loop */
+var lastT=performance.now();
+function loop(now){
+ var dt=Math.min(.05,(now-lastT)/1000);lastT=now;
+ if(S.started&&!openId){
+  var vx=joyVec.x,vy=joyVec.y;
+  if(keys["a"]||keys["arrowleft"])vx-=1;
+  if(keys["d"]||keys["arrowright"])vx+=1;
+  if(keys["w"]||keys["arrowup"])vy-=1;
+  if(keys["s"]||keys["arrowdown"])vy+=1;
+  var m=Math.hypot(vx,vy);
+  if(m>0.05){vx/=Math.max(1,m);vy/=Math.max(1,m);player.target=null;
+   player.moving=true;player.phase+=dt*11;if(vx!==0)player.dir=vx>0?1:-1;
+   tryMove(player,vx*238*dt,vy*238*dt)}
+  else if(player.target){
+   var dx=player.target.x-player.x,dy=player.target.y-player.y,d=Math.hypot(dx,dy);
+   if(d<12){player.target=null;player.moving=false}
+   else{player.moving=true;player.phase+=dt*11;player.dir=dx>=0?1:-1;
+    var ox=player.x,oy=player.y;
+    tryMove(player,dx/d*238*dt,dy/d*238*dt);
+    if(Math.hypot(player.x-ox,player.y-oy)<1)player.target=null}}
+  else player.moving=false;
+  if(S.interior&&S.pendingCounter&&Math.hypot(player.x-VW/2,player.y-248)<115){
+   S.pendingCounter=false;player.target=null;renderers[S.interior]()}
+  if(S.interior&&S.pendingExit&&Math.hypot(player.x-VW/2,player.y-(VH-62))<95){
+   S.pendingExit=false;leaveInterior()}
+  if(!S.interior)npcs.forEach(function(n){if(!(S.achengFollow&&n.name==="阿澄"))updateNpc(n,dt)});
+  /* 阿澄跟住 */
+  if(S.achengFollow){
+   var lastP=trail[trail.length-1];
+   if(!lastP||Math.hypot(player.x-lastP.x,player.y-lastP.y)>7)
+    trail.push({x:player.x,y:player.y});
+   while(trail.length>26)trail.shift();
+   var tp=trail[0]||player,adx=tp.x-acheng.x,ady=tp.y-acheng.y,ad=Math.hypot(adx,ady);
+   if(ad>14&&Math.hypot(player.x-acheng.x,player.y-acheng.y)>38){acheng.moving=true;acheng.phase+=dt*11;acheng.dir=adx>=0?1:-1;
+    var asp=Math.min(ad,265*dt);
+    if(S.interior){acheng.x+=adx/ad*asp;acheng.y+=ady/ad*asp}
+    else tryMove(acheng,adx/ad*asp,ady/ad*asp)}
+   else acheng.moving=false;
+  }
+ }else{player.moving=false}
+ for(var fi=floaters.length-1;fi>=0;fi--){floaters[fi].t+=dt;
+  if(floaters[fi].t>1.6)floaters.splice(fi,1)}
+ for(var i=particles.length-1;i>=0;i--){var p=particles[i];p.t+=dt;
+  p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=420*dt;
+  if(p.t>p.life)particles.splice(i,1)}
+ lastCam=drawWorld();
+ updateInteractBtn();
+ requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+updateHud();
+$("startBtn").onclick=function(){
+ $("intro").style.display="none";S.started=true;ensureAudio();sfx("win");
+ acheng.x=player.x-46;acheng.y=player.y+10;loadFirebase();
+ setTimeout(function(){if(S.started&&!openId)
+  showChoices("阿澄","「你到啦！我跟住你行。記住：唔好全倉，慢慢嚟。要我帶你行一轉教學，定自由探索？」",
+   [["開始教學",function(){startTutorial()}],
+    ["自由探索",function(){toast("行去證券行，或者去任務公會上第一課")}]])},700);
+};
+</script>
+</body>
+</html>
